@@ -6,6 +6,7 @@ import CertSheet from './CertSheet';
 import { api, starField, waxPath } from '@/ui/kit';
 import { saveCertPdf, saveCertStory } from '@/ui/capture';
 import { durationText, fullDate, longDate, time, weekdayDate } from '@/lib/dates';
+import { emailProblem, normalizeEmail } from '@/lib/email';
 
 const CSS = `
 .gp{min-height:100dvh;background:#EDF1F3;font-family:TS, 'IBM Plex Sans Arabic', sans-serif;color:#0A2A43}
@@ -23,6 +24,7 @@ const CSS = `
 .gp-pulse{width:8px;height:8px;border-radius:50%;background:#0E97AE;animation:gpPulse 1.4s ease-in-out infinite}
 .gp-sheet{position:fixed;inset:0;z-index:40;background:rgba(4,18,31,.55);display:flex;align-items:flex-end;justify-content:center}
 .gp-sheet>div{width:100%;max-width:520px;border-radius:28px 28px 0 0;background:#FAFBFC;padding:22px 20px calc(26px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:12px;animation:gpUp .4s cubic-bezier(.2,.8,.2,1) both}
+.gp-not{display:block;text-align:center;padding:16px 12px 28px;font-size:13px;font-weight:500;color:#4A5B68;text-decoration:underline;text-underline-offset:4px}
 .gp-chip{position:fixed;z-index:30;left:50%;transform:translateX(-50%);top:calc(12px + env(safe-area-inset-top));height:46px;padding:0 20px;border-radius:999px;border:0;background:#0E97AE;color:#fff;font-family:inherit;font-weight:700;font-size:15px;box-shadow:0 14px 34px rgba(4,18,31,.4);cursor:pointer}
 @keyframes gpRise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
 @keyframes gpUp{from{transform:translateY(60px);opacity:0}to{transform:none;opacity:1}}
@@ -72,12 +74,14 @@ export function InvitePreview({ inv }) {
   );
 }
 
-export function PublicInvite({ inv, state }) {
+export function PublicInvite({ inv, state, me }) {
   const router = useRouter();
+  // replace, not push: the back button should not land on the form again
+  const go = (tok) => router.replace(`/i/${inv.slug}/${tok}`);
+  // The same email always opens the same invitation; the server never charges or emails twice.
   const register = async (p) => {
     const r = await api.post(`/i/${inv.slug}/register`, p);
-    if (r.mailed) return 'هذا الإيميل مسجّل من قبل، أرسلنا له رابط دعوته';
-    setTimeout(() => router.push(`/i/${inv.slug}/${r.token}`), 1400);
+    setTimeout(() => go(r.token), r.again ? 700 : 1400);
     return '';
   };
   if (!state.open) {
@@ -85,8 +89,9 @@ export function PublicInvite({ inv, state }) {
       <Shell title={inv.look.title} sub={[inv.org.name, weekdayDate(inv.startsAt)].filter(Boolean).join(' · ')}>
         <div className="gp-card" style={{ textAlign: 'center' }}>
           <b style={{ fontSize: 20 }}>{state.closed ? 'أُغلق التسجيل' : 'اكتمل العدد'}</b>
-          <span style={{ fontSize: 14, lineHeight: 1.8, color: '#3A4B58' }}>لو سجّلت من قبل، افتح دعوتك من الرابط اللي وصلك على إيميلك</span>
+          <span style={{ fontSize: 14, lineHeight: 1.8, color: '#3A4B58' }}>سجّلت من قبل؟ اكتب إيميلك وتنفتح دعوتك</span>
         </div>
+        <Again slug={inv.slug} go={go} email={me?.email || ''} />
       </Shell>
     );
   }
@@ -94,8 +99,37 @@ export function PublicInvite({ inv, state }) {
     <div className="gp" dir="rtl">
       <style dangerouslySetInnerHTML={{ __html: CSS }} />
       <Fit bg={BG}>
-        <Invite look={inv.look} info={infoOf(inv)} audience="عامة" onRegister={register} />
+        <Invite look={inv.look} info={infoOf(inv)} audience="عامة" onRegister={register} gname={me?.name || ''} gmail={me?.email || ''} />
       </Fit>
+    </div>
+  );
+}
+
+/** Registered before but the link is closed or full: the email alone opens the invitation again. */
+function Again({ slug, go, email }) {
+  const [mail, setMail] = useState(email);
+  const [msg, setMsg] = useState('');
+  const busy = useRef(false);
+  const open = async () => {
+    const m = normalizeEmail(mail);
+    setMail(m);
+    const bad = emailProblem(m);
+    if (bad) { setMsg(bad); return; }
+    if (busy.current) return;
+    busy.current = true;
+    setMsg('');
+    try {
+      go((await api.post(`/i/${slug}/again`, { email: m })).token);
+    } catch (e) {
+      setMsg(e.message);
+      busy.current = false;
+    }
+  };
+  return (
+    <div className="gp-card">
+      <label className="gp-l">إيميلك<input className="gp-f" type="email" inputMode="email" autoComplete="email" autoCapitalize="none" autoCorrect="off" spellCheck={false} dir="ltr" value={mail} maxLength={200} placeholder="name@example.com" onChange={(e) => setMail(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && open()} /></label>
+      {msg ? <span role="alert" style={{ fontSize: 13, fontWeight: 700, color: '#8A2D3B' }}>{msg}</span> : null}
+      <button type="button" className="gp-p" onClick={open}>افتح دعوتي</button>
     </div>
   );
 }
@@ -158,6 +192,8 @@ export default function GuestPage({ view }) {
   }, [tok, guest.status]);
 
   const sub = [inv.org.name, weekdayDate(inv.startsAt), time(inv.startsAt)].filter(Boolean).join(' · ');
+  // A public link remembers this phone; someone else using it registers in their own name from here.
+  const notMe = inv.audience === 'public' ? <a className="gp-not" href={`/i/${inv.slug}?new=1`}>مو {guest.name.split(' ')[0]}؟ سجّل باسمك</a> : null;
   if (show === 'invite') {
     const chip = { attend: 'سجّل حضورك الحين', done: 'سُجّل حضورك ✓', cert: 'شهادتك جاهزة' }[view.stage];
     return (
@@ -167,6 +203,7 @@ export default function GuestPage({ view }) {
         <Fit bg={BG}>
           <Invite look={inv.look} info={infoOf(inv)} sealName={guest.seal} name={guest.name} org={guest.title} rsvp={rsvp} onRsvp={answer} onSaved={(k) => k === 'video' && api.post(`/g/${tok}/saved`).catch(() => {})} />
         </Fit>
+        {notMe}
         {sheet ? <NameSheet view={view} close={() => { setSheet(false); router.refresh(); }} /> : null}
       </div>
     );
@@ -183,6 +220,7 @@ export default function GuestPage({ view }) {
         </div>
       ))}
       <button type="button" className="gp-b" onClick={() => setShow('invite')}>شوف الدعوة</button>
+      {notMe}
     </Shell>
   );
 }

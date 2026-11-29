@@ -178,6 +178,8 @@ async function main() {
   const fresh = await new Client().post('/auth/signup', { name: 'جديد', email: 'fresh@example.com', password: 'An0ther!pass' });
   check('sign-up answers the same for known and unknown emails', dup.s === 200 && JSON.stringify(dup.j) === JSON.stringify(fresh.j));
   check('weak passwords are refused', (await new Client().post('/auth/signup', { name: 'ضعيف', email: 'w@example.com', password: '12345678' })).s === 400);
+  await new Client().post('/auth/signup', { name: 'أرقام عربية', email: '‏Zed٣٤@Example.com', password: 'An0ther!pass' });
+  check('a sign-up typed with Arabic digits gets its code at the plain address', Boolean(codeFor('zed34@example.com')));
   const l1 = new Client();
   check('new device needs a code', (await l1.post('/auth/login', { email: a.email, password: a.password })).j.otp === true);
   check('login code works', (await l1.post('/auth/login/verify', { email: a.email, code: codeFor(a.email) })).s === 200);
@@ -199,7 +201,9 @@ async function main() {
   const big = await invitation(a, {}, 9);
   check('cannot spend more credit than available', (await a.post(`/invitations/${big.id}/publish`)).s === 402);
   for (const p of ['', '/attendance', '/certificate', '/journey', '/preview']) check(`page invitation${p}`, (await a.get(`/app/invitations/${inv.id}${p}`)).s === 200);
-  check('change date and place notifies guests by email', (await a.post(`/invitations/${inv.id}/event`, { startsAt: future(80), placeName: 'القاعة الكبرى' })).j.notified === 3 && Boolean(await waitMail('g1-' + inv.slug + '@example.com', /تعدّل/)));
+  const moved = future(80);
+  check('change date and place notifies guests by email', (await a.post(`/invitations/${inv.id}/event`, { startsAt: moved, placeName: 'القاعة الكبرى' })).j.notified === 3 && Boolean(await waitMail('g1-' + inv.slug + '@example.com', /تعدّل/)));
+  check('saving the same date and place again emails nobody', (await a.post(`/invitations/${inv.id}/event`, { startsAt: moved, placeName: 'القاعة الكبرى' })).j.notified === 0);
   check('reminder text is prepared', (await a.post(`/invitations/${inv.id}/remind`)).j.mode === 'copy');
   check('duplicate makes a new draft', Boolean((await a.post(`/invitations/${inv.id}/duplicate`)).j.id));
 
@@ -244,15 +248,42 @@ async function main() {
 
   section('public invitation');
   const b = await account('جمعية الكيمياء', 'b@example.com');
-  const pi = await invitation(b, { audience: 'public', cap: 2, title: 'لقاء مفتوح' }, 0);
+  const pi = await invitation(b, { audience: 'public', cap: 5, title: 'لقاء مفتوح' }, 0);
   check('publish public invitation', (await b.post(`/invitations/${pi.id}/publish`)).s === 200);
-  check('public page opens', (await v.get(`/i/${pi.slug}`)).s === 200);
-  const r1 = await v.post(`/i/${pi.slug}/register`, { name: 'ريم الزهراني', email: 'reem@example.com' });
-  check('register returns a personal link', r1.s === 200 && Boolean(r1.j.token));
-  const r2 = await new Client().post(`/i/${pi.slug}/register`, { name: 'متطفل', email: 'reem@example.com' });
-  check('registering with a taken email never reveals the link', r2.j.mailed === true && !r2.j.token);
+  const pv = new Client();
+  check('public page opens', (await pv.get(`/i/${pi.slug}`)).s === 200);
+  const r1 = await pv.post(`/i/${pi.slug}/register`, { name: 'ريم الزهراني', email: 'reem@example.com' });
+  check('register returns a personal link', r1.s === 200 && Boolean(r1.j.token) && r1.j.again === false);
+  check('one invitation email per registration', Boolean(await waitMail('reem@example.com', /دعوتك إلى/)));
+  const home2 = await pv.get(`/i/${pi.slug}`);
+  check('the public link opens the same invitation again on that phone', home2.s === 307 && (home2.h.get('location') || '').endsWith(`/i/${pi.slug}/${r1.j.token}`), `${home2.s} ${home2.h.get('location')}`);
+  check('"not me" shows the form on that phone', (await pv.get(`/i/${pi.slug}?new=1`)).s === 200);
+  const r2 = await new Client().post(`/i/${pi.slug}/register`, { name: 'ريم', email: ' REEM@example.com ' });
+  check('the same email on another phone opens the same invitation', r2.s === 200 && r2.j.token === r1.j.token && r2.j.again === true, JSON.stringify(r2.j));
+  const reopen = await new Client().post(`/i/${pi.slug}/again`, { email: 'reem@example.com' });
+  check('the email alone opens it again', reopen.s === 200 && reopen.j.token === r1.j.token);
+  check('an email that never registered is told so', (await new Client().post(`/i/${pi.slug}/again`, { email: 'nobody@example.com' })).s === 404);
+  const ar = await new Client().post(`/i/${pi.slug}/register`, { name: 'نورة', email: 'nora٧٧@example.com' });
+  check('Arabic digits in an email are saved as plain digits', ar.s === 200 && (await new Client().post(`/i/${pi.slug}/register`, { name: 'نورة', email: 'nora77@example.com' })).j.token === ar.j.token && Boolean(await waitMail('nora77@example.com', /دعوتك إلى/)));
+  const typo = await new Client().post(`/i/${pi.slug}/register`, { name: 'خطأ', email: 'sara@gmail.con' });
+  check('a misspelt email domain is caught before anything is sent', typo.s === 400 && typo.j.error.includes('sara@gmail.com'), typo.t);
+  check('an email in Arabic letters is refused', (await new Client().post(`/i/${pi.slug}/register`, { name: 'خطأ', email: 'سارة@example.com' })).s === 400);
+  const dc = new Client();
+  const taps = await Promise.all([1, 2, 3].map(() => dc.post(`/i/${pi.slug}/register`, { name: 'لمى', email: 'lama@example.com' })));
+  check('three taps at once register once', taps.every((x) => x.s === 200 && x.j.token === taps[0].j.token), taps.map((x) => x.s).join());
+  const acct = new Client();
+  await acct.post(`/i/${pi.slug}/register`, { name: 'نادي العلوم', email: a.email });
+  const signed = await a.get(`/i/${pi.slug}`);
+  check('a signed-in visitor who registered goes straight to their invitation', signed.s === 307 && /\/i\/[a-z0-9]+\/[a-z0-9]{16}$/.test(signed.h.get('location') || ''));
+  check('organisers see their own link without their details filled in', (await b.get(`/i/${pi.slug}`)).s === 200 && !(await b.get(`/i/${pi.slug}`)).t.includes('b@example.com'));
   const race = await Promise.all(Array.from({ length: 6 }, (_, i) => new Client().post(`/i/${pi.slug}/register`, { name: `متسابق ${i}`, email: `race${i}@example.com` })));
   check('the cap holds under simultaneous sign-ups', race.filter((x) => x.s === 200).length === 1, race.map((x) => x.s).join());
+  check('when full, a registered email still opens its invitation', (await new Client().post(`/i/${pi.slug}/register`, { name: 'ريم', email: 'reem@example.com' })).j.token === r1.j.token && (await new Client().post(`/i/${pi.slug}/again`, { email: 'reem@example.com' })).s === 200);
+  check('when full, a new email is turned away', (await new Client().post(`/i/${pi.slug}/register`, { name: 'متأخر', email: 'late@example.com' })).s === 409);
+  await sleep(1500);
+  const once = (to) => mails().filter((m) => m.to === to && /دعوتك إلى/.test(m.subject)).length;
+  check('nobody got their invitation email twice', once('reem@example.com') === 1 && once('lama@example.com') === 1 && once('nora77@example.com') === 1, `${once('reem@example.com')} ${once('lama@example.com')} ${once('nora77@example.com')}`);
+  check('each registration was charged once', (await b.get(`/api/invitations/${pi.id}/guests`)).j.rows.length === 5);
 
   section('Studio');
   const st0 = desk();

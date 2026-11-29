@@ -1,160 +1,111 @@
-# Deploying Hayyak on Railway
+# Deploy: Netlify + Supabase
 
-No budget yet? [DEPLOY-FREE.md](DEPLOY-FREE.md) runs the beta for $0.
+This is how the live site runs. Both are free with no end date, do not sleep, allow commercial projects, and upgrade in place.
 
-The app is its own backend: one Node process serves the pages and the API, and PostgreSQL is the only other service. It also does scheduled work (queued email, reminders, closing check-in, archiving), so it needs a host that keeps the process running.
+## The fast way
 
-You will end up with two separate copies:
+1. Supabase: new project in **East US (Ohio)**. **Connect → Transaction pooler**: copy the address. **Integrations → Data API: turn it off.**
+2. Email, with no domain: a Gmail account. Turn on **2-Step Verification**, then make an app password at myaccount.google.com/apppasswords. About 500 messages a day.
+3. On your computer: `git clone https://github.com/abdullah2036/Hayyak.git`, `cd Hayyak`, `npm install`, `npm run setup`. It asks a few questions, gives you one command to run in Supabase's SQL Editor (the app's own database user, so the main password is never used), creates and locks the tables, adds you as the first founder, sends a test email, and writes `.env.netlify`.
+4. Netlify: **Add new project → Import from GitHub → Hayyak**, branch `main`. Give it the site name you typed. Add the environment variables with **Import from a .env file** and paste all of `.env.netlify`. Deploy.
+5. The same again for the Studio, with the second name. Then, in that project, **Build & deploy → Continuous deployment → Build status: Stopped builds**, so it does not use credits on every push. Start a build by hand when you want it updated.
+6. Save `DATA_KEY` in a password manager, then delete `.env.netlify`.
 
-| | Production | Staging |
-|---|---|---|
-| For | real beta users | your own testing, anything goes |
-| Database | its own | its own |
-| Address | your domain | a free Railway address |
-| Email | everyone | only the addresses you list |
+The rest of this page explains the parts, and the domain for later.
 
-## Accounts you need
+## 1. Supabase (database)
 
-| Service | Why | Key you get |
-|---|---|---|
-| [Railway](https://railway.com) | hosting and database | none to copy |
-| [Resend](https://resend.com) | all email, including sign-in codes | one API key |
-| A domain registrar | your address, and sending email from it | none |
+1. New project, region **East US (Ohio)**: Netlify's free functions run there, and the two must be close.
+2. **Integrations → Data API → turn it off.** The migrations lock the tables too; this is the second lock.
+3. **Connect → Transaction pooler** (port 6543). Copy it, put the password in, add `?sslmode=require` at the end. This is `DATABASE_URL`.
 
-No other API keys are used. There is no payment, SMS, WhatsApp, maps or AI key in this version.
+## 2. Email
 
-## 1. Production
+- With a domain: [Resend](https://resend.com) → add the domain → API key that can only send → `RESEND_API_KEY`.
+- Without one yet: Gmail with an app password, as `SMTP_URL` = `smtps://you%40gmail.com:<app-password>@smtp.gmail.com:465` (`npm run setup` writes it for you), and `MAIL_FROM` the same address. About 500 messages a day. Brevo also works (`BREVO_API_KEY`).
 
-1. **New project → Deploy from GitHub repo** and pick this repository. It will fail the first time because nothing is set yet.
-2. In the same project: **+ New → Database → PostgreSQL**.
-3. In both services' settings choose the same region. EU West (Amsterdam) is the closest to Saudi Arabia.
-4. In the app service's **Settings**:
-   - Build command: `npm run build`
-   - Pre-deploy command: `npm run db:migrate`
-   - Start command: `npm run start`
-   - Healthcheck path: `/api/health`
-   - Replicas: 1
-5. In **Variables**, add the list below, then deploy.
+## 3. Netlify
 
-### Variables
+1. **Add new project → Import from GitHub**, pick the repository and branch `main`. Leave the build settings as found. Change the project's name to something short.
+2. **Project configuration → Environment variables:**
 
-Make each secret on your own computer and paste it straight into Railway. Run this once per secret, so the three are different:
+| Variable | Value |
+|---|---|
+| `DATABASE_URL` | from step 1 |
+| `APP_URL` | the site's address, no slash at the end |
+| `STUDIO_URL` | the Studio's address, see step 4 |
+| `APP_SECRET`, `DATA_KEY`, `CRON_SECRET` | three different random values. Keep a copy of `DATA_KEY` |
+| `SMTP_URL`, `RESEND_API_KEY` or `BREVO_API_KEY` | from step 2 |
+| `MAIL_FROM` | `Hayyak <the sender address>` |
+| `CLIENT_IP_HEADER` | `x-nf-client-connection-ip` |
+| `DB_POOL` | `3` |
+| `PASSWORD_SLOTS` | `1` |
 
-```bash
-node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
-```
+   One random value: `node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"`
 
-| Variable | Value | Secret |
-|---|---|---|
-| `DATABASE_URL` | `${{Postgres.DATABASE_URL}}` (typed exactly like this) | |
-| `APP_URL` | `https://your-domain`, no slash at the end | |
-| `STUDIO_URL` | `https://the-studio-address`, see step 3 | |
-| `APP_SECRET` | generated | yes |
-| `DATA_KEY` | generated | yes |
-| `CRON_SECRET` | generated | yes |
-| `RUN_SCHEDULER` | `1` | |
-| `TRUSTED_PROXIES` | `1` (`2` if Cloudflare's proxy is in front) | |
-| `RESEND_API_KEY` | from Resend | yes |
-| `MAIL_FROM` | `Hayyak <no-reply@your-domain>` | |
+   Mark the secrets as **secret values**. Do not change the branch deploys setting to use these: they are for the live site.
+3. Deploy. The tables are created during the build. Reminders and queued email run by themselves every half hour.
 
-For the four secrets, open the three-dot menu next to the variable and choose **Seal**, so nobody can read them in Railway afterwards. Keep a copy of `DATA_KEY` in a password manager first: without it, archived events and Studio authenticators cannot be read.
+## 4. The domain
 
-## 2. Domain and email
+### Free, with the GitHub Student pack
 
-1. App service → **Settings → Networking → Custom Domain**: add your domain. Railway shows a CNAME and a TXT record. Add both where you bought the domain.
-2. Resend → **Domains**: add the domain and its DNS records, then create an API key that can only send.
-3. `APP_URL` must be exactly the address in the browser. Redeploy after changing it.
+1. Apply at [education.github.com/pack](https://education.github.com/pack) with your university email and a dated student ID. Approval can take a while, so do it first.
+2. In the pack, open **Namecheap**, sign in with GitHub, and claim one `.me` name for a year. If it offers to set up GitHub Pages, skip that. (Name.com and `.tech` are the other free choices in the pack.)
+3. Netlify → **Domain management → Add a domain**, enter it, choose **Netlify DNS**. It shows four nameservers.
+4. Namecheap → **Domain List → Manage → Nameservers → Custom DNS**, paste the four, save. It can take some hours. Netlify makes the HTTPS certificate by itself.
+5. Netlify → **Add a domain alias**: a name nobody would guess, for example `kv7-desk.your-domain`. This is the Studio.
+6. Set `APP_URL` and `STUDIO_URL` to the two names and deploy again. Add Resend's records in Netlify DNS.
 
-## 3. The Studio's own address
+Put the renewal date in your calendar: the second year is yours to pay.
 
-The admin panel does not exist on the public address: `/studio` there answers "not found", like any address that does not exist. It is served only on `STUDIO_URL`, and without that variable it is closed.
+### Launching before the domain arrives
 
-Pick one:
+Use the `.netlify.app` name as `APP_URL`, and make a second Netlify project from the same repository, with a random name and the same variables, as `STUDIO_URL`. When the domain is ready, do steps 3 to 6 and delete the second project. Netlify sends visitors of the old name to the new one, so invitations already sent keep working.
 
-- **With your own domain:** add a second custom domain to the same service, with a name nobody would guess (not `admin.` or `studio.`), for example `https://kv7-desk.your-domain`. Set `STUDIO_URL` to it.
-- **Without a domain, or fully separate:** add a second service from the same repository, generate a Railway domain for it, and give it the same variables except `RUN_SCHEDULER`, which stays empty. Set `STUDIO_URL` on both services to the second one's address.
+## 5. First founder
 
-Create the first founder. With the [Railway CLI](https://docs.railway.com/guides/cli): `railway login`, `railway link`, then:
+On your computer, in the project folder: make `.env.local` with one line, `DATABASE_URL=` and the address from step 1. Run `npm install`, then `npm run seed:admin -- you@example.com "Your name"`. **Delete that line again**, or `npm run dev` will use the real database.
 
-```bash
-railway ssh
-npm run seed:admin -- you@example.com "Your name"
-```
+Open `STUDIO_URL`, sign in, save the recovery codes. The sign-in email shows the address the server saw; it should be yours.
 
-Open `STUDIO_URL`. You enter your email, then the code sent to it, then scan a QR code with an authenticator app. Save the eight recovery codes. Everyone else is added from the Studio's team page.
+## Check
 
-For one more lock, put the Studio address behind [Cloudflare Access](https://developers.cloudflare.com/cloudflare-one/policies/access/) or a VPN.
+- [ ] `APP_URL/studio` says not found, and `STUDIO_URL` shows the sign-in.
+- [ ] Sign up with a new address; the code arrives.
+- [ ] Make a 100% code in **الأسعار والعروض** and use it on the buy page.
+- [ ] Send yourself an invitation, open it on a phone, save the video.
 
-If somebody loses their phone and their recovery codes, another founder resets them from the team page. If it is the only founder: `railway ssh`, then `npm run studio:reset -- person@example.com`.
+## Free limits, and growing
 
-## 4. Staging
+- **Netlify:** 300 credits a month. Each deploy of `main` costs 15, so push to `main` when it matters, not for every change. About 1,000 visitors should use well under 100. If the credits run out the site is **paused until the month turns**, so look at the usage page weekly. Paid plans add credits to the same project.
+- **Supabase:** 500 MB and no downloadable backups (take a `pg_dump` before an event). Pro adds both to the same project. Free projects pause after a week without use; the timer prevents that.
+- **Gmail:** about 500 emails a day. **Resend:** 100 a day.
 
-1. Environment menu at the top of the project → **+ New Environment → Duplicate Environment**, name it `staging`. This makes separate copies of the app and the database.
-2. Review the staged changes. Before deploying, change these in the staging app service:
+## Testing without touching real data
 
-   | Variable | Staging value |
-   |---|---|
-   | `APP_URL` | a Railway address generated for staging |
-   | `STUDIO_URL` | the same address as `APP_URL` is fine here |
-   | `APP_SECRET`, `DATA_KEY`, `CRON_SECRET` | new ones (sealed variables are not copied) |
-   | `RESEND_API_KEY` | a second key |
-   | `APP_ENV` | `staging` |
-   | `MAIL_ALLOW` | who may receive email there, for example `you@gmail.com,@your-domain` |
+- **Everything, as often as you like:** your own computer (`npm run dev`), and `npm run build && npm run test:e2e`.
+- **A final check on the live site:** sign up normally, then in the Studio open **المستخدمين** and press **حساب تجربة** on that account. It leaves every number and report, and **امسح بياناته** empties it. Both stay in the audit log.
 
-3. Check that staging's `DATABASE_URL` points at staging's own Postgres.
-4. Set the branch staging deploys from, for example `staging`, and leave production on `main`.
-
-With `APP_ENV=staging` the site shows a "نسخة اختبار" mark, search engines are told to stay away, and email to anyone outside `MAIL_ALLOW` is dropped.
-
-## 5. Testing without touching real data
-
-- **Everything, as often as you like:** staging, or your own computer (`npm run dev`).
-- **A final check on the live site:** sign up normally, then in the Studio open **المستخدمين** and press **حساب تجربة** on that account. It leaves every number and report, and **امسح بياناته** empties it. Both actions stay in the audit log, as they should.
-
-Checklist for a full run: sign up, take free credit, create a private invitation with an Excel list, send, open a personal link on a phone, confirm, save the video, create a public invitation and register on it, ask for a custom seal and deliver it from the Studio, open check-in, check in by code and by QR, download the certificate, read the report.
-
-## 6. Beta testers, then launch
-
-Anyone can sign up and gets the one-time trial (10 invitations). More than that costs money, unless you give it.
-
-To give it free to your testers, open the Studio → **الأسعار والعروض** → **+ كود جديد**:
-
-- 100%, with how many times it may be used, how many per account, and an end date
-- for anyone who has the code, or for one account only
-
-The tester types it on the buy page and the credit arrives at once. Other ways, in **المستخدمين**: **+ رصيد** adds credit directly, and **سعر خاص** gives one account a standing discount, where 100 means always free.
-
-The same screen changes every pack price, the trial size, and has a switch that opens free credit to everyone. That switch is off; leave it off unless you want it. Changes apply at once, with no deploy.
-
-## Before inviting people
-
-- [ ] Sign-up code arrives and is not in spam.
-- [ ] `https://your-domain/studio` shows "not found".
-- [ ] Railway → Postgres → **Backups**: daily backups on, and one restored in staging to see that it works.
-- [ ] Two-step verification on GitHub, Railway, Resend and the registrar.
-- [ ] GitHub → Settings → Code security: secret scanning, push protection and Dependabot alerts on.
-- [ ] Someone qualified has read `/privacy` and `/terms`, and checked what the Saudi Personal Data Protection Law asks when guest data is hosted outside the Kingdom.
-
-## Other hosts
-
-**A VPS** (choose this if the data must stay in a particular country): Node 22, PostgreSQL, the same variables, `npm ci && npm run build && npm run start:prod` under systemd, with Caddy or nginx in front passing the original `Host`. Only the proxy may reach the app's port.
-
-**Vercel** works with limits: it allows 4.5 MB per request by default while photos here may be 10 MB, so large uploads fail; `RUN_SCHEDULER` stays empty and something must call `GET /api/cron/tick` every minute with `Authorization: Bearer <CRON_SECRET>`; use a pooled database address and `DB_POOL=2`.
+A full run: sign up, create a private invitation with an Excel list, send, open a personal link on a phone, confirm, save the video; create a public invitation, register on it, open the public link again (it should open your invitation, not the form), register with the same email on another phone; open check-in, check in by code and by QR, download the certificate, read the report.
 
 ## Updating
 
-Work on a branch, open a pull request, and wait for the **check** action. Merging to `main` deploys production. Migrations run before the new version starts and are safe to run again.
+Work on a branch, open a pull request, and wait for the **check** action. Merging to `main` deploys production (15 credits per project). Migrations run during the build and are safe to run again; if one fails, the build fails and the site stays on the previous version.
 
 When you change the schema: edit `src/server/db/schema.ts`, run `npm run db:generate`, read the SQL, and commit it with the change.
 
 ## If something is wrong
 
+Netlify → the project → **Logs → Functions** shows the server's log. Lines start with `[api]`, `[mail]` or `[scheduler]`.
+
 | You see | Check |
 |---|---|
 | Every form answers 403 | `APP_URL` (or `STUDIO_URL` in the Studio) is not exactly the address in the browser |
 | The Studio address says "not found" | `STUDIO_URL` is missing or different from that address |
-| 500 on everything, `/api/health` fails | `DATABASE_URL`, then the service log |
+| 500 on everything, `/api/health` fails | `DATABASE_URL`, then the function log |
 | "must be set to at least 32 characters" in the log | `APP_SECRET` or `DATA_KEY` is missing |
-| No emails | lines starting with `[mail]` in the log, then the domain's status in Resend |
-| Reminders never go out | `RUN_SCHEDULER=1` is missing |
-| People are rate limited together | `TRUSTED_PROXIES` is too low, so everyone looks like the proxy |
+| No emails at all | `[mail]` lines in the log; Supabase → Table editor → `outbox`: `queued` waits for the next run, `failed` has the reason in `error` |
+| "Address not found" emails in the sending Gmail inbox | the address does not exist. New addresses are checked and cleaned (Arabic digits, hidden marks, misspelt domains) before they are saved, see `src/lib/email.ts` |
+| A page breaks on some phones | Studio → **التحليلات** → **مشاكل على أجهزة الزوار** |
+| People are rate limited together | `CLIENT_IP_HEADER` is not `x-nf-client-connection-ip`, so everyone looks like the same address |

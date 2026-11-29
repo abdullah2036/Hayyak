@@ -22,6 +22,13 @@
       "when": 1795689153863,
       "tag": "0002_client_events",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1795977281837,
+      "tag": "0003_clean_emails",
+      "breakpoints": true
     }
   ]
 }

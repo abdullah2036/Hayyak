@@ -226,24 +226,23 @@ user('POST', '/requests/:id/:answer', { role: 'manager' }, async (c) => {
 });
 
 /* ---------- guests: reached with the personal link only ---------- */
-const GUEST_COOKIE = (slug: string) => `hyg_${slug}`;
-pub('POST', '/g/:token/open', { rate: [120, 60] }, async (c) => {
+// Per-address limits stay high here: a whole hall answers, scans and types the code at once over one Wi-Fi.
+// Guessing is stopped per guest and per code instead (attendance.ts).
+pub('POST', '/g/:token/open', { rate: [300, 60] }, async (c) => {
   const { inv: i, g } = await guest.guestOnly(c.params.token!);
   await guest.opened(g);
-  // Lets the QR on the projector recognise this phone. Readable by the server only.
-  const secure = appUrl().startsWith('https://');
-  (await cookies()).set(GUEST_COOKIE(i.slug), g.token, { httpOnly: true, secure, sameSite: 'lax', path: '/', maxAge: 60 * 86400 });
+  await guest.remember(i.slug, g.token);
 });
-pub('POST', '/g/:token/rsvp', { body: z.object({ answer: z.enum(['yes', 'no', 'pending']) }), rate: [60, 60] }, async (c) => {
+pub('POST', '/g/:token/rsvp', { body: z.object({ answer: z.enum(['yes', 'no', 'pending']) }), rate: [300, 60] }, async (c) => {
   const { inv: i, g } = await guest.guestOnly(c.params.token!);
   await limit(`rsvp:${g.id}`, 20, 600);
   await guest.rsvp(i, g, c.body.answer);
 });
-pub('POST', '/g/:token/profile', { body: z.object({ certNameAr: str(80, 2, 'اكتب اسمك').optional(), certNameEn: str(80).optional(), extraValue: str(40).optional() }), rate: [60, 60] }, async (c) => {
+pub('POST', '/g/:token/profile', { body: z.object({ certNameAr: str(80, 2, 'اكتب اسمك').optional(), certNameEn: str(80).optional(), extraValue: str(40).optional() }), rate: [300, 60] }, async (c) => {
   const { inv: i, g } = await guest.guestOnly(c.params.token!);
   await guest.profile(i, g, c.body);
 });
-pub('POST', '/g/:token/attend', { body: z.object({ code: code4 }), rate: [60, 60] }, async (c) => {
+pub('POST', '/g/:token/attend', { body: z.object({ code: code4 }), rate: [300, 60] }, async (c) => {
   const { inv: i, g } = await guest.guestOnly(c.params.token!);
   return att.attendByCode(i, g, c.body.code);
 });
@@ -251,20 +250,31 @@ pub('POST', '/g/:token/name', { body: z.object({ name: str(80, 2, 'اكتب اس
   const { inv: i, g } = await guest.guestOnly(c.params.token!);
   await guest.askNameChange(i, g, c.body.name);
 });
-pub('POST', '/g/:token/downloaded', { rate: [60, 60] }, async (c) => { const { g } = await guest.guestOnly(c.params.token!); await guest.downloaded(g); });
-pub('POST', '/g/:token/saved', { rate: [60, 60] }, async (c) => {
+pub('POST', '/g/:token/downloaded', { rate: [300, 60] }, async (c) => { const { g } = await guest.guestOnly(c.params.token!); await guest.downloaded(g); });
+pub('POST', '/g/:token/saved', { rate: [300, 60] }, async (c) => {
   const { g } = await guest.guestOnly(c.params.token!);
   await (await db()).update(guests).set({ savedVideo: true }).where(eq(guests.id, g.id));
 });
-pub('POST', '/i/:slug/register', { body: z.object({ name: str(80, 2, 'اكتب اسمك'), email }), rate: [20, 600] }, async (c) => {
+pub('POST', '/i/:slug/register', { body: z.object({ name: str(80, 2, 'اكتب اسمك'), email }), rate: [100, 600] }, async (c) => {
   const i = await guest.bySlug(c.params.slug!);
   if (!i) throw notFound();
-  return guest.register(i, c.body, c.ip);
+  const r = await guest.register(i, c.body, c.ip);
+  await guest.remember(i.slug, r.token);
+  return r;
 });
-pub('POST', '/a/:qr', { rate: [30, 60] }, async (c) => {
+/** Opens a registration again by its email, also when registration is closed or full. */
+pub('POST', '/i/:slug/again', { body: z.object({ email }), rate: [60, 600] }, async (c) => {
+  const i = await guest.bySlug(c.params.slug!);
+  if (!i || i.audience !== 'public') throw notFound();
+  const g = await guest.registered(i, c.body.email);
+  if (!g) throw new AppError(404, 'ما لقينا تسجيل بهذا الإيميل، تأكد منه', 'not_registered');
+  await guest.remember(i.slug, g.token);
+  return { token: g.token };
+});
+pub('POST', '/a/:qr', { rate: [300, 60] }, async (c) => {
   const s = await att.sessionByQr(c.params.qr!);
   if (!s) throw notFound();
-  const tok = (await cookies()).get(GUEST_COOKIE(s.i.slug))?.value;
+  const tok = (await cookies()).get(guest.guestCookie(s.i.slug))?.value;
   if (!tok) throw new AppError(409, 'افتح رابط دعوتك من هذا الجوال أول', 'no_guest');
   const { inv: i, g } = await guest.guestOnly(tok);
   if (i.id !== s.i.id) throw notFound();

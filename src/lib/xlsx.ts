@@ -3,6 +3,7 @@
  * an uploaded spreadsheet. Sizes are checked before anything is unpacked (zip bombs).
  */
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
+import { emailProblem, normalizeEmail } from './email';
 
 export const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 const MAX_FILE = 2_000_000;
@@ -107,4 +108,5 @@ export function guestsFromRows(rows: string[][]) {
 }
 
 export const okPhone = (p: string) => { const d = p.replace(/[٠-٩]/g, (c) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(c))).replace(/[^\d+]/g, ''); return /^(05\d{8}|5\d{8}|\+\d{8,15}|00\d{8,14}|966\d{9})$/.test(d); };
-export const okEmail = (e: string) => /^[^@\s<>"',;:\\()[\]]+@[^@\s<>"',;:\\()[\]]+\.[a-z0-9-]{2,}$/i.test(e.trim());
+/** Same rule as the server (src/lib/email.ts), after fixing Arabic digits and hidden marks, which the server also does. */
+export const okEmail = (e: string) => !emailProblem(normalizeEmail(e));

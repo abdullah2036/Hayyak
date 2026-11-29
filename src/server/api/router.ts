@@ -2,6 +2,7 @@ import 'server-only';
 import { NextResponse, type NextRequest } from 'next/server';
 import { z } from 'zod';
 import { appOrigin, areaOf, studioOrigin } from '@/lib/hosts';
+import { emailProblem, normalizeEmail } from '@/lib/email';
 import type { OrgRole } from '../db';
 import { AppError, clientIp, deviceLabel, forbidden, limit, notFound } from '../lib/core';
 import { can, getStaff, getUser, needActive, needRole, type Perm, type StaffCtx, type UserCtx } from '../lib/session';
@@ -112,7 +113,8 @@ export async function handle(req: NextRequest, path: string[]) {
     if (mutating && !sameSite(req, studioRoute)) throw new AppError(403, 'الطلب مرفوض', 'bad_origin');
     const ip = clientIp(req.headers);
     const device = deviceLabel(req.headers.get('user-agent') || '');
-    await limit(`api:${ip}`, 600, 60);
+    // Generous: a hall full of guests on one Wi-Fi shares an address. Each route has its own tighter limit.
+    await limit(`api:${ip}`, 1500, 60);
     if (r.o.rate) await limit(`r:${r.method}:${r.parts.join('/')}:${ip}`, r.o.rate[0], r.o.rate[1]);
 
     let me: UserCtx | StaffCtx | undefined;
@@ -158,7 +160,15 @@ export const str = (max: number, min = 0, msg = 'تأكد من البيانات'
     .string()
     .transform((s) => clean(s).trim())
     .pipe(z.string().min(min, msg).max(max, 'النص أطول من المسموح'));
-export const email = z.string().trim().toLowerCase().max(200).regex(/^[^@\s<>"',;:\\()[\]]+@[^@\s<>"',;:\\()[\]]+\.[a-z0-9-]{2,}$/i, 'اكتب بريد صحيح');
+// Arabic digits and hidden marks are fixed first; an address a mail server would bounce is refused here (src/lib/email.ts).
+export const email = z
+  .string()
+  .max(300)
+  .transform(normalizeEmail)
+  .superRefine((s, ctx) => {
+    const p = emailProblem(s);
+    if (p) ctx.addIssue({ code: 'custom', message: p });
+  });
 export const optEmail = z.union([z.literal(''), email]);
 export const phone = z
   .string()

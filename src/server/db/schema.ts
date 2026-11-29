@@ -431,7 +431,7 @@ export const outbox = pgTable(
     text: text('body_text').notNull(),
     html: text('body_html').notNull(),
     guestId: uuid('guest_id'),
-    status: text('status').$type<'queued' | 'sent' | 'failed'>().notNull().default('queued'),
+    status: text('status').$type<'queued' | 'sending' | 'sent' | 'failed'>().notNull().default('queued'),
     attempts: integer('attempts').notNull().default(0),
     error: text('error').notNull().default(''),
     notBefore: ts('not_before').notNull().defaultNow(),

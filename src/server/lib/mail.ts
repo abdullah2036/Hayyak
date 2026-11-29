@@ -36,7 +36,8 @@ async function transport(): Promise<Transport | null> {
   if (!process.env.SMTP_URL) return null;
   if (!g.__hayyakMail) {
     const nm = await import('nodemailer');
-    g.__hayyakMail = nm.createTransport(process.env.SMTP_URL) as unknown as Transport;
+    // Short timeouts: a mail server that hangs must not hold a request until the host stops it.
+    g.__hayyakMail = nm.createTransport({ url: process.env.SMTP_URL, connectionTimeout: 10_000, greetingTimeout: 10_000, socketTimeout: 20_000 }) as unknown as Transport;
   }
   return g.__hayyakMail;
 }
@@ -110,37 +111,58 @@ export async function send(m: Mail) {
   await d.insert(outbox).values({ ...row, guestId: m.guestId || null });
 }
 
-/** Sends queued email. Rows are claimed with SKIP LOCKED so two workers never send the same message. */
-export async function flushOutbox(max = 60) {
+const TRIES = 5;
+const SENDING_MIN = 15;
+/** The mail server refused the address itself (553, 5.1.x): trying again cannot help. */
+const permanent = (e: unknown) => {
+  const x = e as { responseCode?: number; message?: string };
+  return x.responseCode === 553 || /\b5\.1\.[0-9]\b/.test(String(x.message || ''));
+};
+
+/**
+ * Sends queued email for up to `budgetMs`. Each message is first marked as taken ('sending') in its own short
+ * transaction, and only then handed to the mail server, outside any transaction. So a slow mail server, two workers,
+ * or a worker stopped half way (serverless time limits) never sends the same message twice. A message left
+ * 'sending' by a stopped worker is tried again after 15 minutes.
+ */
+export async function flushOutbox(budgetMs = 6_000) {
   const d = await db();
+  const until = Date.now() + budgetMs;
   let sent = 0;
-  for (let i = 0; i < max; i++) {
-    const done = await d.transaction(async (tx) => {
-      const [row] = await tx
+  await d
+    .update(outbox)
+    .set({ status: sql`case when ${outbox.attempts} >= ${TRIES} then 'failed' else 'queued' end` })
+    .where(and(eq(outbox.status, 'sending'), lt(outbox.notBefore, new Date())));
+  while (Date.now() < until) {
+    const row = await d.transaction(async (tx) => {
+      const [r] = await tx
         .select()
         .from(outbox)
-        .where(and(eq(outbox.status, 'queued'), lte(outbox.notBefore, new Date()), lt(outbox.attempts, 5)))
+        .where(and(eq(outbox.status, 'queued'), lte(outbox.notBefore, new Date()), lt(outbox.attempts, TRIES)))
         .orderBy(asc(outbox.createdAt))
         .limit(1)
         .for('update', { skipLocked: true });
-      if (!row) return true;
-      try {
-        await deliver({ to: row.toEmail, fromName: row.fromName, subject: row.subject, text: row.text, html: row.html });
-        // The body holds personal data and links, so it is dropped once delivered.
-        await tx.update(outbox).set({ status: 'sent', sentAt: new Date(), text: '', html: '' }).where(eq(outbox.id, row.id));
-        if (row.guestId) await tx.update(guests).set({ sentAt: sql`coalesce(${guests.sentAt}, now())` }).where(eq(guests.id, row.guestId));
-        sent++;
-      } catch (e) {
-        const n = row.attempts + 1;
-        console.error(`[mail] try ${n} failed:`, (e as Error).message);
-        await tx
-          .update(outbox)
-          .set({ attempts: n, error: String((e as Error).message).slice(0, 300), status: n >= 5 ? 'failed' : 'queued', notBefore: new Date(Date.now() + 60_000 * 2 ** n) })
-          .where(eq(outbox.id, row.id));
-      }
-      return false;
+      if (!r) return null;
+      await tx.update(outbox).set({ status: 'sending', attempts: r.attempts + 1, notBefore: new Date(Date.now() + SENDING_MIN * 60_000) }).where(eq(outbox.id, r.id));
+      return r;
     });
-    if (done) break;
+    if (!row) break;
+    const n = row.attempts + 1;
+    try {
+      await deliver({ to: row.toEmail, fromName: row.fromName, subject: row.subject, text: row.text, html: row.html });
+    } catch (e) {
+      const stop = n >= TRIES || permanent(e);
+      console.error(`[mail] try ${n} failed${stop ? ', giving up' : ''}:`, (e as Error).message);
+      await d
+        .update(outbox)
+        .set({ error: String((e as Error).message).slice(0, 300), status: stop ? 'failed' : 'queued', notBefore: new Date(Date.now() + 60_000 * 2 ** n) })
+        .where(eq(outbox.id, row.id));
+      continue;
+    }
+    // The body holds personal data and links, so it is dropped once delivered.
+    await d.update(outbox).set({ status: 'sent', sentAt: new Date(), text: '', html: '', error: '' }).where(eq(outbox.id, row.id));
+    if (row.guestId) await d.update(guests).set({ sentAt: sql`coalesce(${guests.sentAt}, now())` }).where(eq(guests.id, row.guestId));
+    sent++;
   }
   return sent;
 }

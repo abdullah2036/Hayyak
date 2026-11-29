@@ -302,7 +302,7 @@ export default function InviteView({ v }) {
                 </label>
                 <label style={{ display: "flex", flexDirection: "column", gap: "6px", fontSize: "12px", opacity: ".9" }}>
                   الإيميل
-                  <input className="field" type="email" value={v.gmail ?? ''} onChange={v.onGmail} placeholder="name@example.com" style={{ height: "52px", borderRadius: "999px", border: "1px solid var(--ln)", background: "var(--gl)", color: "var(--tx)", padding: "0 20px", fontSize: "16px", direction: "ltr", textAlign: "right" }} />
+                  <input className="field" type="email" inputMode="email" autoComplete="email" autoCapitalize="none" autoCorrect="off" spellCheck={false} maxLength="200" value={v.gmail ?? ''} onChange={v.onGmail} placeholder="name@example.com" style={{ height: "52px", borderRadius: "999px", border: "1px solid var(--ln)", background: "var(--gl)", color: "var(--tx)", padding: "0 20px", fontSize: "16px", direction: "ltr", textAlign: "right" }} />
                 </label>
                 {v.gateMsg ? (
                   <span role="alert" style={{ fontSize: "13px", lineHeight: "1.6", fontWeight: "700" }}>{v.gateMsg}</span>

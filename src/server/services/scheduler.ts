@@ -168,6 +168,7 @@ async function cleanup() {
   await d.delete(rateLimits).where(and(lt(rateLimits.resetAt, now), ne(rateLimits.key, `lock:${LOCK}`)));
   await d.delete(orgInvites).where(lt(orgInvites.expiresAt, now));
   await pruneReports();
-  await d.delete(outbox).where(and(eq(outbox.status, 'sent'), lt(outbox.createdAt, new Date(now.getTime() - 30 * 864e5))));
+  // Failed messages still hold names and links, so they go too.
+  await d.delete(outbox).where(and(inArray(outbox.status, ['sent', 'failed']), lt(outbox.createdAt, new Date(now.getTime() - 30 * 864e5))));
   await d.delete(auditLog).where(lt(auditLog.at, new Date(now.getTime() - 730 * 864e5)));
 }

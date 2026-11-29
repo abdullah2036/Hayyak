@@ -1,9 +1,10 @@
 import 'server-only';
-import { and, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { cookies } from 'next/headers';
+import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { THANK_GROUPS } from '@/lib/constants';
 import { db, attendance, certificates, guests, invitations, memberships, nameRequests, orgs, thankNotes, users, type DB } from '../db';
 import { token } from '../lib/crypto';
-import { AppError, appUrl, bad, limit, notFound } from '../lib/core';
+import { AppError, appUrl, bad, hit, limit, notFound } from '../lib/core';
 import { send } from '../lib/mail';
 import { balance, spend } from './credit';
 import { certFor, isOpen, sessionsOf, type CertConfig } from './attendance';
@@ -98,7 +99,8 @@ export async function rsvp(inv: Inv, g: Guest, answer: 'yes' | 'no' | 'pending')
   const d = await db();
   const before = g.status;
   await d.update(guests).set({ status: answer, respondedAt: answer === 'pending' ? null : new Date(), certNameAr: g.certNameAr || g.name }).where(eq(guests.id, g.id));
-  if (answer !== 'pending' && before !== answer) await notifyOrganisers(inv, g, answer);
+  // "Changed my mind" and back again would otherwise email the organisers the same answer twice.
+  if (answer !== 'pending' && before !== answer && !(await hit(`rsvpmail:${g.id}:${answer}`, 1, 12 * 3600)).over) await notifyOrganisers(inv, g, answer);
 }
 async function notifyOrganisers(inv: Inv, g: Guest, answer: 'yes' | 'no') {
   const d = await db();
@@ -136,42 +138,68 @@ export async function publicState(inv: Inv) {
   return { open: !closed && (r?.n ?? 0) < (inv.cap ?? 0) && left > 0, closed, full: (r?.n ?? 0) >= (inv.cap ?? 0) || left <= 0 };
 }
 
-export async function register(inv: Inv, p: { name: string; email: string }, ip: string): Promise<{ token?: string; mailed?: boolean }> {
+/** The phone remembers whose invitation it opened, so the public link opens it again (and the QR on the projector knows it). */
+export const guestCookie = (slug: string) => `hyg_${slug}`;
+export async function remember(slug: string, tok: string) {
+  (await cookies()).set(guestCookie(slug), tok, { httpOnly: true, secure: appUrl().startsWith('https://'), sameSite: 'lax', path: '/', maxAge: 60 * 86400 });
+}
+export async function remembered(slug: string) {
+  const tok = (await cookies()).get(guestCookie(slug))?.value || '';
+  return tok ? byToken(slug, tok) : null;
+}
+
+/** Someone's registration on a public invitation, found by their email. The one they used last wins. */
+export async function registered(inv: Inv, email: string): Promise<Guest | null> {
+  if (inv.audience !== 'public' || !email) return null;
+  const d = await db();
+  const [g] = await d
+    .select()
+    .from(guests)
+    .where(and(eq(guests.invitationId, inv.id), eq(guests.email, email), isNull(guests.archive)))
+    .orderBy(sql`${guests.lastOpenedAt} desc nulls last`, asc(guests.createdAt))
+    .limit(1);
+  return g ?? null;
+}
+
+const FULL = () => new AppError(409, 'اكتمل العدد', 'full');
+export async function register(inv: Inv, p: { name: string; email: string }, ip: string): Promise<{ token: string; again: boolean }> {
   if (inv.audience !== 'public') throw notFound();
   // A whole lecture hall can share one Wi-Fi address, so this stays generous; the cap and the credit are the real limits.
-  await limit(`reg:${ip}`, 60, 600);
+  await limit(`reg:${ip}`, 100, 600);
   await limit(`reg:${inv.id}`, 600, 600);
+  // Registered before: the same email opens the same invitation on any phone, also after registration closed or the
+  // event ended (that is where the certificate turns up). Nothing is charged or sent again.
+  const had = await registered(inv, p.email);
+  if (had) return { token: had.token, again: true };
   const st = await publicState(inv);
   if (st.closed) throw new AppError(409, 'أُغلق التسجيل', 'closed');
+  if (st.full) throw FULL();
   const d = await db();
-  const [org] = await d.select().from(orgs).where(eq(orgs.id, inv.orgId));
-  const mail = (g: Guest) => send({ to: p.email, guestId: g.id, fromName: org!.name, subject: `دعوتك إلى «${inv.title}»`, title: `حيّاك يا ${g.name.split(' ')[0]}`, lines: [`يسعدنا حضورك «${inv.title}». هذي دعوتك باسمك:`], button: { label: 'افتح دعوتك', url: linkOf(inv, g) }, note: `من ${org!.name} عبر حيّــاك` });
-  const [dup] = await d.select().from(guests).where(and(eq(guests.invitationId, inv.id), eq(guests.email, p.email)));
-  if (dup) {
-    // The personal link is only ever sent to the address itself, so nobody can open someone else's invitation.
-    await limit(`remail:${dup.id}`, 3, 3600);
-    await mail(dup);
-    return { mailed: true };
-  }
-  if (st.full) throw new AppError(409, 'اكتمل العدد', 'full');
-  const g = await d.transaction(async (t) => {
+  const r = await d.transaction(async (t) => {
     const tx = t as unknown as DB;
     const [i] = await tx.select().from(invitations).where(eq(invitations.id, inv.id)).for('update');
+    // Two taps or two tabs at the same moment: the second one waits for the lock above and finds the first one's row.
+    const [twin] = await tx.select().from(guests).where(and(eq(guests.invitationId, inv.id), eq(guests.email, p.email), isNull(guests.archive))).limit(1);
+    if (twin) return { g: twin, again: true };
     const [c] = await tx.select({ n: sql<number>`count(*)::int` }).from(guests).where(and(eq(guests.invitationId, inv.id), eq(guests.source, 'public')));
-    if ((c?.n ?? 0) >= (i!.cap ?? 0)) throw new AppError(409, 'اكتمل العدد', 'full');
+    if ((c?.n ?? 0) >= (i!.cap ?? 0)) throw FULL();
     try {
       await spend(tx, inv.orgId, 1, 'self', `تسجيل في «${inv.title}»`, inv.id);
     } catch {
-      throw new AppError(409, 'اكتمل العدد', 'full');
+      throw FULL();
     }
     const [row] = await tx
       .insert(guests)
       .values({ orgId: inv.orgId, invitationId: inv.id, token: token(16), name: p.name, certNameAr: p.name, email: p.email, seal: 'مدعو', title: 'ضمن المدعوين', source: 'public', charged: true, sentVia: 'رابط', sentAt: new Date() })
       .returning();
-    return row!;
+    return { g: row!, again: false };
   });
-  await mail(g);
-  return { token: g.token };
+  if (!r.again) {
+    // One email per registration, with the personal link, so it can also be opened from another phone later.
+    const [org] = await d.select().from(orgs).where(eq(orgs.id, inv.orgId));
+    await send({ to: p.email, guestId: r.g.id, fromName: org!.name, subject: `دعوتك إلى «${inv.title}»`, title: `حيّاك يا ${r.g.name.split(' ')[0]}`, lines: [`يسعدنا حضورك «${inv.title}». هذي دعوتك باسمك:`], button: { label: 'افتح دعوتك', url: linkOf(inv, r.g) }, note: `من ${org!.name} عبر حيّــاك` });
+  }
+  return { token: r.g.token, again: r.again };
 }
 
 /* ---------- "my account": invitations sent to this person's verified email ---------- */

@@ -2,8 +2,7 @@
 import View from '@/views/Signup.view';
 import { Screen } from '@/ui/dc';
 import { api, waxPath } from '@/ui/kit';
-
-const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+import { emailProblem, normalizeEmail } from '@/lib/email';
 
 /** New account, sign in, and forgotten password, each confirmed by a code sent to the email. */
 export default class Signup extends Screen {
@@ -56,9 +55,12 @@ export default class Signup extends Screen {
   send() {
     const s = this.state;
     if (s.mode === 'new' && s.ent.trim().length < 2) return this.setState({ err: 'اكتب اسمك' });
-    if (!EMAIL.test(s.mail.trim())) return this.setState({ err: 'اكتب بريد صحيح' });
+    // Arabic digits and hidden marks fixed, so the code goes to an address that exists
+    const mail = normalizeEmail(s.mail);
+    const bad = emailProblem(mail);
+    if (bad) return this.setState({ mail, err: bad });
     if (s.mode !== 'reset' && s.pw.length < (s.mode === 'new' ? 8 : 1)) return this.setState({ err: s.mode === 'new' ? 'كلمة المرور لازم تكون 8 أحرف على الأقل' : 'اكتب كلمة المرور' });
-    return this.run(() => this.request());
+    return this.setState({ mail }, () => this.run(() => this.request()));
   }
 
   verify() {

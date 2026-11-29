@@ -255,6 +255,10 @@ export async function updateEvent(orgId: string, id: string, p: { startsAt: Date
   await limit(`evt:${id}`, 10, 3600);
   const d = await db();
   const timeChanged = inv.startsAt?.getTime() !== p.startsAt.getTime();
+  const next = { placeName: p.placeName, placeArea: p.placeArea ?? inv.placeArea, mapUrl: p.mapUrl ?? inv.mapUrl, liveUrl: p.liveUrl ?? inv.liveUrl };
+  // Saving without a change must not email every guest "something changed".
+  const changed = timeChanged || next.placeName !== inv.placeName || next.placeArea !== inv.placeArea || next.mapUrl !== inv.mapUrl || next.liveUrl !== inv.liveUrl;
+  if (!changed) return { notified: 0 };
   await d.transaction(async (t) => {
     const tx = t as unknown as DB;
     await tx

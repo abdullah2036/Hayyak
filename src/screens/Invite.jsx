@@ -5,6 +5,7 @@ import { Screen } from '@/ui/dc';
 import { loadQr, qrCells, waxPath } from '@/ui/kit';
 import { saveInvite } from '@/ui/capture';
 import { fullDate, time } from '@/lib/dates';
+import { emailProblem, normalizeEmail } from '@/lib/email';
 
 /** Lighter (k > 0) or darker (k < 0) version of a colour, for custom wax seals. */
 function shade(hex, k) {
@@ -21,7 +22,7 @@ function shade(hex, k) {
 export default class Invite extends Screen {
   static View = InviteView;
 
-constructor(p) { super(p); this.state = { phase: 'load', run: 0, gname: '', gmail: '', rsvp: p.rsvp || '', sheet: '', saved: '', cal: false, nudge: false, touched: false, settled: false, gateMsg: '', gateBusy: false, saveErr: '', qr: null }; this.ptr = { x: -1, y: -1, t: 0 }; this.ori = { b: 0, g: 0, t: 0 }; }
+constructor(p) { super(p); this.state = { phase: 'load', run: 0, gname: p.gname || '', gmail: p.gmail || '', rsvp: p.rsvp || '', sheet: '', saved: '', cal: false, nudge: false, touched: false, settled: false, gateMsg: '', gateBusy: false, saveErr: '', qr: null }; this.ptr = { x: -1, y: -1, t: 0 }; this.ori = { b: 0, g: 0, t: 0 }; }
 componentDidMount() { var self = this; this.onOri = function (e) { if (e.gamma == null) return; self.ori = { b: e.beta || 0, g: e.gamma || 0, t: performance.now() }; }; window.addEventListener('deviceorientation', this.onOri); this.watch(); this.arm(); if (!this.px().thumb) loadQr().then(function (q) { if (!self.gone) self.setState({ qr: q }); }); }
 componentDidUpdate(pp) { var k = this.fxKey(this.px()); if (k !== this.lastKey) { this.lastKey = k; if (this.state.phase === 'open') this.startFx(); } if (pp.rsvp !== this.props.rsvp && this.props.rsvp !== undefined) this.setState({ rsvp: this.props.rsvp || '' }); }
 fxKey(P) { return [P.pattern, P.color, P.title, P.latin, JSON.stringify(P.customColors || 0), JSON.stringify(P.engine || 0)].join('|'); }
@@ -318,11 +319,15 @@ return {
   gateMsg: s.gateMsg, gateBusy: s.gateBusy,
   openInv: function () {
     if (wmOn || !H.onRegister) { clearTimeout(self.t); self.setState({ phase: 'load2' }); self.t = setTimeout(function () { self.setState({ phase: 'open', run: self.state.run + 1, settled: false }); self.startFx(); }, 2000); return; }
-    if (s.gateBusy) return;
+    // An instance flag, not state: two quick taps both see the old state and would both send.
+    if (self.sending) return;
     if ((s.gname || '').trim().length < 2) { self.setState({ gateMsg: 'اكتب اسمك' }); return; }
-    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test((s.gmail || '').trim())) { self.setState({ gateMsg: 'اكتب بريد صحيح' }); return; }
-    self.setState({ gateBusy: true, gateMsg: '' });
-    H.onRegister({ name: s.gname.trim(), email: s.gmail.trim() }).then(function (msg) { self.setState({ gateBusy: false, gateMsg: msg || '', phase: msg ? 'gate' : 'load2' }); }, function (e) { self.setState({ gateBusy: false, gateMsg: e.message }); });
+    // Arabic digits and hidden marks fixed here too, so the person sees the address that will be used
+    var mail = normalizeEmail(s.gmail), bad = emailProblem(mail);
+    if (bad) { self.setState({ gmail: mail, gateMsg: bad }); return; }
+    self.sending = true;
+    self.setState({ gmail: mail, gateBusy: true, gateMsg: '' });
+    H.onRegister({ name: s.gname.trim(), email: mail }).then(function (msg) { self.sending = false; self.setState({ gateBusy: false, gateMsg: msg || '', phase: msg ? 'gate' : 'load2' }); }, function (e) { self.sending = false; self.setState({ gateBusy: false, gateMsg: e.message }); });
   },
   shownName: gen ? (s.gname.trim() || 'ريم الزهراني') : P.name, shownOrg: gen ? 'ضمن المدعوين' : P.org,
   inPerson: !online, isOnline: online, placeKicker: online ? 'عن بعد' : 'المكان', placeName: online ? P.platform : (P.placeName || 'اسم المكان'), placeHasLink: !online || !later, placeLink: online ? 'انضم للبث' : 'افتح في الخرائط', linkLaterOn: online && later, qrOn: !online || !later, qrOff: online && later, qrCap: online ? (later ? 'الرابط قريبًا' : 'امسح للانضمام') : 'امسح لفتح الموقع',

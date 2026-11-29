@@ -75,7 +75,8 @@ export async function advanceSend(me: StaffCtx, id: string, ip: string) {
     if (r.kind === 'invite') await d.update(invitations).set({ status: 'sent', sentAt: i.sentAt ?? new Date() }).where(and(eq(invitations.id, i.id), inArray(invitations.status, ['scheduled', 'sent'])));
     const list = await reach(i.id, r.kind);
     if (r.channels.includes('email')) {
-      for (const g of list.filter((x) => x.email)) {
+      // An invitation email already queued by an earlier request (still waiting to leave) is not queued twice.
+      for (const g of list.filter((x) => x.email && !(r.kind === 'invite' && x.sentVia === 'إيميل'))) {
         await send({ to: g.email, guestId: g.id, fromName: o.name, subject: r.kind === 'invite' ? `دعوتك إلى «${i.title}»` : `تذكير: ${i.title}`, title: r.kind === 'invite' ? 'عندك دعوة' : `حيّاك يا ${g.name.split(' ')[0]}`, lines: [r.kind === 'invite' ? personalMessage(i, g) : reminderText(i)], button: { label: 'افتح دعوتك', url: linkOf(i, g) }, note: `من ${o.name} عبر حيّــاك` });
       }
       await d.update(guests).set({ sentVia: 'إيميل' }).where(and(eq(guests.invitationId, i.id), ne(guests.email, ''), eq(guests.sentVia, '')));
