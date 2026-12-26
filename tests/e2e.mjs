@@ -355,12 +355,17 @@ async function main() {
   const paidQ = (await b.post('/orders/quote', { count: 100, channel: 'self', services: [] })).j;
   const paidO = await b.post('/orders', { count: 30, channel: 'self', services: [], contact });
   check('nobody gets free credit on their own', p0.beta === null && paidQ.total === 105 && paidQ.beta === false && paidO.j.total === 35 && paidO.j.done === false, JSON.stringify([paidQ, paidO.j]));
+  const told = await waitMail('founder@example.com', new RegExp(`طلب شراء جديد ${paidO.j.number}`));
+  check('the team is emailed about an order to pay, without the phone number', Boolean(told) && told.text.includes('35') && !told.text.includes('551234567'), told?.text);
+  check('a designer is not', !mails().some((m) => m.to === 'designer@example.com' && /طلب شراء/.test(m.subject)));
   check('a customer cannot switch the beta on', (await b.post('/studio/pricing', { packs: p0.packs.map((x) => ({ ...x, on: true })), free: 10, beta: { on: true, quota: 300, channels: ['self', 'email'], services: true } })).s === 404);
   check('founder can open free credit to everyone', (await st.post('/studio/pricing', { packs: p0.packs.map((x) => ({ ...x, on: true })), free: 10, beta: { on: true, quota: 300, channels: ['self', 'email'], services: true } })).s === 200);
   const q1 = (await b.post('/orders/quote', { count: 100, channel: 'self', services: [] })).j;
   check('beta credit is free', q1.total === 0 && q1.beta === true, JSON.stringify(q1));
   const bo = await b.post('/orders', { count: 100, channel: 'self', services: [], contact });
   check('a free order is credited at once', bo.s === 200 && bo.j.done === true && /\\"total\\":1[0-9]{2}/.test((await b.get('/app')).t), JSON.stringify(bo.j));
+  await sleep(800);
+  check('a free order does not ask the team to collect anything', !mails().some((m) => m.subject.includes(bo.j.number)));
   const rush = await Promise.all(Array.from({ length: 4 }, () => b.post('/orders', { count: 150, channel: 'self', services: [], contact })));
   check('the beta quota holds under simultaneous orders', rush.filter((x) => x.j?.done).length === 1, rush.map((x) => `${x.s}:${x.j?.done}`).join());
   check('WhatsApp is not part of the beta until it is switched on', (await b.post('/orders/quote', { count: 30, channel: 'whatsapp', services: [] })).j.total === 59);

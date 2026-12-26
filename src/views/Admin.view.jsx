@@ -427,7 +427,7 @@ export default function AdminView({ v }) {
                             <span style={{ fontSize: "13px", color: "#B8CCD6", direction: "ltr", textAlign: "right" }}>{o?.c}</span>
                           </span>
                           <b style={{ fontFamily: "TD, TDx, serif", fontSize: "24px" }}>{o?.p}</b>
-                          <button type="button" onClick={o?.ok} style={{ height: "44px", padding: "0 22px", border: "0", borderRadius: "999px", background: "#0E97AE", color: "#fff", fontFamily: "inherit", fontWeight: "700", cursor: "pointer" }}>انقبض المبلغ · نزّل الرصيد</button>
+                          <button type="button" onClick={o?.ok} style={{ height: "44px", padding: "0 22px", border: "0", borderRadius: "999px", background: "#0E97AE", color: "#fff", fontFamily: "inherit", fontWeight: "700", cursor: "pointer" }}>وصل المبلغ · نزّل الرصيد</button>
                           <button type="button" onClick={o?.no} style={{ height: "40px", padding: "0 16px", borderRadius: "999px", border: "1px solid rgba(134,220,234,.4)", background: "transparent", color: "#86DCEA", fontFamily: "inherit", fontSize: "13px", fontWeight: "700", cursor: "pointer" }}>إلغاء</button>
                         </div>
                     ))}

@@ -3,8 +3,11 @@ import { and, desc, eq, inArray, ne, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { CHANNELS, CHANNEL_NAMES, DEFAULT_FREE, DEFAULT_PACKS, MAX_GUESTS } from '@/lib/constants';
 import { dayMonth } from '@/lib/dates';
-import { db, customRequests, discounts, orders, orgs, services, settings, type Channel, type DB } from '../db';
-import { AppError, audit, bad, limit, notFound, type Actor } from '../lib/core';
+import { studioOrigin } from '@/lib/hosts';
+import { db, customRequests, discounts, orders, orgs, services, settings, staff, type Channel, type DB } from '../db';
+import { AppError, appUrl, audit, bad, limit, notFound, type Actor } from '../lib/core';
+import { send } from '../lib/mail';
+import { can } from '../lib/session';
 import { grant } from './credit';
 
 /* ---------- what the founders can change ---------- */
@@ -122,7 +125,7 @@ export async function quoteFor(orgId: string, o: OrderInput, ip: string) {
 /** Places an order. One that costs nothing is fulfilled at once; the rest wait for the Studio to confirm payment. */
 export async function placeOrder(me: { orgId: string; orgName: string; userId: string; email: string }, o: OrderInput, contact: { name: string; email: string; phone: string }) {
   const d = await db();
-  return d.transaction(async (t) => {
+  const r = await d.transaction(async (t) => {
     const tx = t as unknown as DB;
     // The workspace and the code are locked, so a limit cannot be passed by ordering twice at the same moment.
     const q = await quote(tx, me.orgId, o, true);
@@ -147,6 +150,16 @@ export async function placeOrder(me: { orgId: string; orgName: string; userId: s
     }
     return { number: `HY-${row!.number}`, total: row!.total, items: row!.items, done: now };
   });
+  // The order is already saved: a failed email must not tell the buyer it was not, or they would order twice.
+  if (!r.done) await tellSales(r.number, r.total, `${o.count} دعوة`, me.orgName).catch((e) => console.error('[mail]', e));
+  return r;
+}
+/** The buyer was told "we will contact you", so whoever handles sales hears about it. The phone number stays in the Studio. */
+async function tellSales(number: string, total: number, what: string, who: string) {
+  const team = await (await db()).select().from(staff).where(eq(staff.status, 'active'));
+  for (const m of team.filter((x) => can(x.role, 'sales'))) {
+    await send({ to: m.email, subject: `طلب شراء جديد ${number} · ${sar(total)}`, title: `طلب شراء جديد ${number}`, lines: [`${who} طلب ${what} بمبلغ ${sar(total)}. تواصل معه ببيانات التحويل، ولما يوصل المبلغ نزّل الرصيد من صفحة «الرصيد والمبيعات».`], button: { label: 'افتح الاستوديو', url: `${studioOrigin() || appUrl()}/studio` } });
+  }
 }
 
 /* ---------- discount codes ---------- */

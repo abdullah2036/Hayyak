@@ -103,6 +103,10 @@ export default function SignupView({ v }) {
                     <span role="alert" style={{ fontSize: "14px", color: "#FFC2C2", textAlign: "center" }}>{v.errMsg}</span>
                   ) : null}
                   <button type="button" className="btn" onClick={v.verify} disabled={v.busy} style={{ height: "58px", border: "0", borderRadius: "999px", background: "#FAFBFC", color: "#0A2A43", fontWeight: "500", fontSize: "17px", cursor: "pointer" }}>تأكيد</button>
+                  <span role="note" style={{ display: "flex", alignItems: "flex-start", gap: "10px", padding: "12px 16px", borderRadius: "20px", background: "rgba(134,220,234,.1)", border: "1px solid rgba(134,220,234,.25)", fontSize: "14px", lineHeight: "1.7", color: "#DCE4E8", textAlign: "right" }}>
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#86DCEA" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ flex: "none", marginTop: "3px" }}><path d="M4 6h16v12H4zM4 7l8 6 8-6" /></svg>
+                    <span>{"ما وصلك الرمز؟ شيّك على مجلد الرسائل غير المرغوبة "}<span style={{ direction: "ltr", display: "inline-block" }}>(Spam)</span></span>
+                  </span>
                   <span style={{ display: "flex", justifyContent: "space-between", fontSize: "14px", color: "#9FB4C2" }}>
                     <button type="button" onClick={v.back} style={{ border: "0", background: "transparent", color: "#86DCEA", cursor: "pointer", fontSize: "14px" }}>غيّر الإيميل</button>
                     <button type="button" onClick={v.resend} disabled={v.noResend} style={{ border: "0", background: "transparent", color: "#9FB4C2", fontSize: "14px", cursor: "pointer", padding: "0" }}>{v.resendTx}</button>
