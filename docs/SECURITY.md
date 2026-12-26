@@ -13,7 +13,7 @@ What protects the platform, where it lives in the code, and what is left to you.
 | Wrong level | Roles are declared next to each route and checked before it runs | `src/server/api/routes.ts` |
 | Stolen database | Session tokens and codes are stored as HMACs, passwords as scrypt (N=2^17) | `lib/crypto.ts`, `lib/session.ts` |
 | Password guessing | Limits per account and per address, kept in the database; a code by email on a new device | `services/auth.ts` |
-| Code guessing | Five tries per code under a row lock, short expiry, single use | `services/auth.ts` |
+| Code guessing | Five tries under a row lock, ten minutes, single use; asking again keeps the last three valid, and a wrong try counts for all of them | `services/auth.ts` |
 | Finding out who has an account | Sign-up, reset and Studio sign-in answer the same way, with the same work | `services/auth.ts` |
 | Session theft | `HttpOnly`, `Secure`, `__Host-` cookies; idle expiry; device list with sign-out; a password change ends other sessions | `lib/session.ts` |
 | Uploads | Type read from the bytes, SVG filtered, everything re-encoded, quotas, random ids | `services/assets.ts` |
@@ -24,7 +24,7 @@ What protects the platform, where it lives in the code, and what is left to you.
 | Faked client address | Only the entries added by trusted proxies are believed | `lib/core.ts` |
 | Clickjacking, sniffing, downgrade | `frame-ancestors 'none'`, `nosniff`, HSTS | `src/proxy.ts`, `next.config.mjs` |
 | Finding the admin panel | It exists only on `STUDIO_URL`; elsewhere its pages and API answer like an address that does not exist, and no public page, file or sitemap names it | `src/lib/hosts.ts`, `src/proxy.ts`, `server/api/router.ts`, `server/page.ts` |
-| Getting into the admin panel | Two steps for everyone: a code by email, then an authenticator app; codes cannot be replayed, five wrong tries lock it, each sign-in is emailed to its owner, sessions end after 30 idle minutes, strict cookies | `services/auth.ts`, `lib/totp.ts` |
+| Getting into the admin panel | Two steps for everyone: a code by email, then an authenticator app; codes cannot be replayed, five wrong tries lock it for 15 minutes, each sign-in is emailed to its owner, sessions end after 30 idle minutes, strict cookies | `services/auth.ts`, `lib/totp.ts` |
 | Wrong or abused prices | Nobody gets free credit beyond the sign-up trial without a code a founder made; only founders change prices; every change is logged with the old and new value; a pack priced at zero by mistake waits for approval; quotas and code limits hold under simultaneous orders | `services/pricing.ts` |
 | Path traversal and leaked files | No route reads a file by name: images are looked up by id in the database. 58 raw paths are tried in the tests | `tests/e2e.mjs` |
 | Secrets in the repository or the browser | A check on every commit and in CI, `.env` files ignored, server code marked `server-only`, no source maps published | `scripts/check-secrets.mjs`, `.github/workflows/check.yml` |

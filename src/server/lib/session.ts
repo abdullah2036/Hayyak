@@ -23,7 +23,7 @@ export async function startUserSession(userId: string, orgId: string | null, met
   await d.insert(sessions).values({ kind: 'user', userId, orgId, tokenHash: hmac(t), device: meta.device, ip: meta.ip, expiresAt: new Date(Date.now() + USER_DAYS * 864e5) });
   (await cookies()).set(names().user, t, opts(USER_DAYS * 86400));
 }
-const MFA_MIN = 10;
+const MFA_MIN = 15;
 /** 'mfa' is a short pass that can only be used to enter the authenticator code. */
 export async function startStaffSession(staffId: string, meta: { device: string; ip: string }, stage: 'full' | 'mfa') {
   const t = raw();

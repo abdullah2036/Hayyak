@@ -11,6 +11,7 @@ input,button{font-family:TS, 'IBM Plex Sans Arabic', sans-serif}
 @keyframes up{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
 @keyframes reveal{0%{clip-path:inset(-30% 0 -30% 100%)}100%{clip-path:inset(-30% 0 -30% 0)}}
 @keyframes orb{0%,100%{transform:translate(0,0) scale(1)}50%{transform:translate(50px,-40px) scale(1.12)}}
+@keyframes tip{0%{opacity:0;transform:translate(-50%,-26px) scale(.96)}60%{opacity:1;transform:translate(-50%,4px) scale(1.01)}100%{opacity:1;transform:translate(-50%,0)}}
 @keyframes popB{0%{opacity:0;transform:scale(.6)}100%{opacity:1;transform:none}}
 @keyframes drop{0%{opacity:0;transform:translateY(-80px) scale(1.7) rotate(-30deg)}60%{opacity:1;transform:scale(.9) rotate(-6deg)}100%{opacity:1;transform:rotate(-9deg)}}
 @keyframes ink{0%{transform:scale(.5);opacity:0}15%{opacity:.9}100%{transform:scale(2.6);opacity:0}}
@@ -103,10 +104,6 @@ export default function SignupView({ v }) {
                     <span role="alert" style={{ fontSize: "14px", color: "#FFC2C2", textAlign: "center" }}>{v.errMsg}</span>
                   ) : null}
                   <button type="button" className="btn" onClick={v.verify} disabled={v.busy} style={{ height: "58px", border: "0", borderRadius: "999px", background: "#FAFBFC", color: "#0A2A43", fontWeight: "500", fontSize: "17px", cursor: "pointer" }}>تأكيد</button>
-                  <span role="note" style={{ display: "flex", alignItems: "flex-start", gap: "10px", padding: "12px 16px", borderRadius: "20px", background: "rgba(134,220,234,.1)", border: "1px solid rgba(134,220,234,.25)", fontSize: "14px", lineHeight: "1.7", color: "#DCE4E8", textAlign: "right" }}>
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#86DCEA" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ flex: "none", marginTop: "3px" }}><path d="M4 6h16v12H4zM4 7l8 6 8-6" /></svg>
-                    <span>{"ما وصلك الرمز؟ شيّك على مجلد الرسائل غير المرغوبة "}<span style={{ direction: "ltr", display: "inline-block" }}>(Spam)</span></span>
-                  </span>
                   <span style={{ display: "flex", justifyContent: "space-between", fontSize: "14px", color: "#9FB4C2" }}>
                     <button type="button" onClick={v.back} style={{ border: "0", background: "transparent", color: "#86DCEA", cursor: "pointer", fontSize: "14px" }}>غيّر الإيميل</button>
                     <button type="button" onClick={v.resend} disabled={v.noResend} style={{ border: "0", background: "transparent", color: "#9FB4C2", fontSize: "14px", cursor: "pointer", padding: "0" }}>{v.resendTx}</button>
@@ -162,6 +159,18 @@ export default function SignupView({ v }) {
             بياناتك محفوظة بخصوصية
           </span>
         </div>
+        {v.tip ? (
+          <div role="status" style={{ position: "fixed", zIndex: "90", top: "calc(14px + env(safe-area-inset-top))", left: "50%", transform: "translateX(-50%)", width: "min(440px, calc(100vw - 24px))", boxSizing: "border-box", display: "flex", alignItems: "center", gap: "14px", padding: "14px 16px", borderRadius: "26px", background: "#FAFBFC", color: "#0A2A43", boxShadow: "0 0 0 6px rgba(134,220,234,.22), 0 24px 60px rgba(0,0,0,.45)", textAlign: "right", animation: "tip .7s cubic-bezier(.2,.8,.2,1) .9s both" }}>
+              <span aria-hidden="true" style={{ width: "46px", height: "46px", flex: "none", borderRadius: "50%", background: "#0E97AE", display: "flex", alignItems: "center", justifyContent: "center" }}>
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><path d="M4 6h16v12H4zM4 7l8 6 8-6" /></svg>
+              </span>
+              <span style={{ flex: "1", minWidth: "0", display: "flex", flexDirection: "column", gap: "2px" }}>
+                <b style={{ fontSize: "16px" }}>ما وصلك الرمز؟</b>
+                <span style={{ fontSize: "14px", lineHeight: "1.6", color: "#3A4B58" }}>{"شيّك على الرسائل غير المرغوبة "}<span style={{ direction: "ltr", display: "inline-block" }}>(Spam)</span></span>
+              </span>
+              <button type="button" onClick={v.tipOk} style={{ flex: "none", height: "44px", padding: "0 18px", border: "0", borderRadius: "999px", background: "#0A2A43", color: "#FFFFFF", fontWeight: "700", fontSize: "14px", cursor: "pointer" }}>تمام</button>
+            </div>
+        ) : null}
         <FAQ open="لا" />
       </div>
     </>

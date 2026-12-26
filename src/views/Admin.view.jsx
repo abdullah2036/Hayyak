@@ -391,28 +391,6 @@ export default function AdminView({ v }) {
                         </span>
                       </div>
                   ))}
-                  {v.gOpen ? (
-                    <div className="in" style={{ display: "flex", flexDirection: "column", gap: "12px", padding: "20px", borderRadius: "26px", background: "rgba(134,220,234,.1)", border: "1px solid rgba(134,220,234,.35)" }}>
-                        <b style={{ fontSize: "17px" }}>{v.gTitle}</b>
-                        {v.gCredit ? (
-                          <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
-                              <input className="fld" type="number" min="1" max="100000" value={v.gCount ?? ''} onChange={v.onGCount} aria-label="عدد الدعوات" style={{ width: "140px" }} />
-                              {(v.gChans || []).map((c, $i13) => (
-                                <button key={c?.key ?? $i13} type="button" onClick={c?.pick} style={S(`${txt(c?.st)}`)}>{c?.n}</button>
-                              ))}
-                            </div>
-                        ) : null}
-                        {v.gPrice ? (
-                          <label style={{ display: "flex", alignItems: "center", gap: "10px", fontSize: "14px" }}>خصم دائم %<input className="fld" inputMode="numeric" value={v.gPct ?? ''} onChange={v.onGPct} style={{ width: "110px" }} /></label>
-                        ) : null}
-                        {v.gWarn ? <span style={{ fontSize: "13px", color: "#F2DC9B" }}>{v.gWarn}</span> : null}
-                        <input className="fld" value={v.gReason ?? ''} onChange={v.onGReason} placeholder={v.gPh} aria-label={v.gPh} />
-                        <span style={{ display: "flex", gap: "8px" }}>
-                          <button type="button" onClick={v.gSave} style={{ height: "46px", padding: "0 24px", border: "0", borderRadius: "999px", background: "#86DCEA", color: "#04121F", fontFamily: "inherit", fontWeight: "700", cursor: "pointer" }}>تأكيد</button>
-                          <button type="button" onClick={v.gClose} style={{ height: "40px", padding: "0 16px", borderRadius: "999px", border: "1px solid rgba(134,220,234,.4)", background: "transparent", color: "#86DCEA", fontFamily: "inherit", fontSize: "13px", fontWeight: "700", cursor: "pointer" }}>إلغاء</button>
-                        </span>
-                      </div>
-                  ) : null}
                 </section>
             ) : null}
             {v.vSub ? (
@@ -865,6 +843,31 @@ export default function AdminView({ v }) {
                   <span style={{ fontSize: "12px", color: "#4A5B68" }}>ترجع للجولة من زر «دلّني» تحت</span>
                 </div>
               </div>
+          ) : null}
+          {v.gOpen ? (
+            <div role="dialog" aria-modal="true" aria-label={v.gTitle} onClick={v.gBack} onKeyDown={v.gKey} style={{ position: "fixed", inset: "0", zIndex: "88", overflowY: "auto", display: "flex", padding: "20px 14px", boxSizing: "border-box", background: "rgba(4,18,31,.72)" }}>
+              <div className="in" style={{ margin: "auto", width: "100%", maxWidth: "460px", boxSizing: "border-box", display: "flex", flexDirection: "column", gap: "14px", padding: "24px 22px", borderRadius: "28px", background: "#0B2C42", border: "1px solid rgba(134,220,234,.35)", boxShadow: "0 40px 90px rgba(0,0,0,.55)" }}>
+                <b style={{ fontSize: "17px" }}>{v.gTitle}</b>
+                {v.gCredit ? (
+                  <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+                      <input className="fld" type="text" inputMode="numeric" autoFocus value={v.gCount ?? ''} onChange={v.onGCount} aria-label="عدد الدعوات" style={{ width: "140px" }} />
+                      {(v.gChans || []).map((c, $i13) => (
+                        <button key={c?.key ?? $i13} type="button" onClick={c?.pick} style={S(`${txt(c?.st)}`)}>{c?.n}</button>
+                      ))}
+                    </div>
+                ) : null}
+                {v.gPrice ? (
+                  <label style={{ display: "flex", alignItems: "center", gap: "10px", fontSize: "14px" }}>خصم دائم %<input className="fld" inputMode="numeric" value={v.gPct ?? ''} onChange={v.onGPct} style={{ width: "110px" }} /></label>
+                ) : null}
+                {v.gWarn ? <span style={{ fontSize: "13px", color: "#F2DC9B" }}>{v.gWarn}</span> : null}
+                <input className="fld" value={v.gReason ?? ''} onChange={v.onGReason} placeholder={v.gPh} aria-label={v.gPh} />
+                {v.gErr ? <span role="alert" style={{ fontSize: "14px", fontWeight: "700", color: "#FFC2C2" }}>{v.gErr}</span> : null}
+                <span style={{ display: "flex", gap: "8px" }}>
+                  <button type="button" onClick={v.gSave} disabled={v.gBusy} style={{ height: "46px", padding: "0 24px", border: "0", borderRadius: "999px", background: "#86DCEA", color: "#04121F", fontFamily: "inherit", fontWeight: "700", cursor: "pointer" }}>{v.gBusy ? "لحظة…" : "تأكيد"}</button>
+                  <button type="button" onClick={v.gClose} style={{ height: "40px", padding: "0 16px", borderRadius: "999px", border: "1px solid rgba(134,220,234,.4)", background: "transparent", color: "#86DCEA", fontFamily: "inherit", fontSize: "13px", fontWeight: "700", cursor: "pointer" }}>إلغاء</button>
+                </span>
+              </div>
+            </div>
           ) : null}
           {v.touring ? (
             <><div style={{ position: "fixed", inset: "0", zIndex: "89" }} />

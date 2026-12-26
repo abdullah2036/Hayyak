@@ -11,6 +11,8 @@ input,button{font-family:TS, 'IBM Plex Sans Arabic', sans-serif}
 .in{animation:rise .4s cubic-bezier(.2,.8,.2,1) both}
 @keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
 @keyframes spin{to{transform:rotate(360deg)}}
+.wa{display:flex;align-items:center;gap:12px;min-height:58px;padding:0 20px;box-sizing:border-box;width:100%;border:0;border-radius:999px;background:#0B7A4B;color:#FFFFFF;font-weight:700;font-size:17px;text-decoration:none;cursor:pointer;transition:background .2s ease}
+.wa:hover{background:#096640}.wa:focus-visible{outline:3px solid #0A2A43;outline-offset:2px}.wa[disabled]{opacity:.6;cursor:default}
 @media (prefers-reduced-motion: reduce){*,*::before,*::after{animation-duration:.01ms !important;animation-iteration-count:1 !important}}
 @media (max-width: 1180px){.plans{grid-template-columns:repeat(2,minmax(0,1fr)) !important}}
 @media (max-width: 700px){.mth{grid-template-columns:minmax(0,1fr) !important}}
@@ -18,6 +20,10 @@ input,button{font-family:TS, 'IBM Plex Sans Arabic', sans-serif}
 @media (max-width: 560px){.plans{grid-template-columns:minmax(0,1fr) !important}}
 h1,h2,h3,h4,p,li,label{text-wrap:balance}span,b,a,button{text-wrap:pretty}
 h2,h3{font-family:TS, 'IBM Plex Sans Arabic', sans-serif;font-weight:700}`;
+
+const WhatsApp = () => (
+  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3.5 20.5l1.2-4.3A8.5 8.5 0 1 1 8 19.3zM9 8.8c0 3.4 2.8 6.2 6.2 6.2l.8-1.8-2-1-1 .9a5 5 0 0 1-2.2-2.2l.9-1-1-2z" /></svg>
+);
 
 export default function SubscribeView({ v }) {
   return (
@@ -155,7 +161,11 @@ export default function SubscribeView({ v }) {
                     <section className="glass card" style={{ borderRadius: "30px", padding: "22px", display: "flex", flexDirection: "column", gap: "10px" }}>
                         <h2 style={{ margin: "0", fontSize: "18px" }}>طلبات تنتظر التحويل</h2>
                         {(v.pending || []).map((o, $i3) => (
-                          <span key={o?.key ?? $i3} style={{ display: "flex", justifyContent: "space-between", gap: "10px", flexWrap: "wrap", padding: "12px 16px", borderRadius: "18px", background: "rgba(231,200,115,.2)", fontSize: "14px" }}><b>{o?.t}</b><span>{o?.d}</span></span>
+                          <span key={o?.key ?? $i3} style={{ display: "flex", justifyContent: "space-between", gap: "10px", flexWrap: "wrap", padding: "12px 16px", borderRadius: "18px", background: "rgba(231,200,115,.2)", fontSize: "14px" }}><b>{o?.t}</b><span>{o?.d}</span>
+                            <span style={{ flexBasis: "100%", display: "flex", flexWrap: "wrap", gap: "8px 18px", alignItems: "center" }}>
+                              <span style={{ color: "#3A4B58" }}>كمّل الدفع على الواتساب:</span>
+                              {(o?.chats || []).map((c) => <a key={c.key} href={c.href} target="_blank" rel="noopener noreferrer" style={{ direction: "ltr", fontWeight: "700", color: "#0B7A4B", padding: "6px 0" }}>{c.no}</a>)}
+                            </span></span>
                         ))}
                       </section>
                   ) : null}
@@ -210,7 +220,7 @@ export default function SubscribeView({ v }) {
             <div className="in glass card" style={{ maxWidth: "640px", width: "100%", margin: "20px auto 0", boxSizing: "border-box", borderRadius: "32px", padding: "30px 28px", display: "flex", flexDirection: "column", gap: "18px" }}>
                 <span style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
                   <h1 className="h1m" style={{ margin: "0", fontFamily: "TS, 'IBM Plex Sans Arabic', sans-serif", fontWeight: "700", fontSize: "36px", lineHeight: "1.3" }}>الدفع بتحويل مباشر</h1>
-                  <span style={{ fontSize: "15px", color: "#3A4B58", lineHeight: "1.8" }}>ترسل طلبك، ونتواصل معك ببيانات التحويل، وبعدها ينزل رصيدك</span>
+                  <span style={{ fontSize: "15px", color: "#3A4B58", lineHeight: "1.8" }}>كلّمنا على الواتساب، نعطيك بيانات التحويل، وبعدها ينزل رصيدك</span>
                 </span>
                 <ol style={{ listStyle: "none", margin: "0", padding: "18px", borderRadius: "24px", background: "linear-gradient(150deg, rgba(14,151,174,.16), rgba(255,255,255,.65))", border: "1px solid rgba(14,151,174,.25)", display: "flex", flexDirection: "column", gap: "16px" }}>
                   {(v.paySteps || []).map((p, $i8) => (
@@ -229,14 +239,19 @@ export default function SubscribeView({ v }) {
                   ))}
                   <span style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", paddingTop: "8px", borderTop: "1px solid #DCE4E8" }}><span style={{ fontSize: "14px", color: "#4A5B68" }}>المبلغ</span><b style={{ fontFamily: "TD, TDx, serif", fontSize: "28px" }}>{v.total}</b></span>
                 </div>
-                <label style={{ display: "flex", flexDirection: "column", gap: "6px", fontSize: "13px", fontWeight: "500" }}>
-                  رقم جوالك اللي نتواصل معك عليه
-                  <input className="fld" type="tel" autoComplete="tel" value={v.cPhone ?? ''} onChange={v.onPhone} onKeyDown={v.payKey} placeholder="05X XXX XXXX" style={{ direction: "ltr", textAlign: "right", fontSize: "16px" }} />
-                </label>
                 {v.err ? (
                   <span role="alert" style={{ fontSize: "13px", fontWeight: "700", color: "#8A2D3B" }}>{v.err}</span>
                 ) : null}
-                <button type="button" onClick={v.pay} style={{ height: "54px", border: "0", borderRadius: "999px", background: "#0E97AE", color: "#FFFFFF", fontFamily: "inherit", fontWeight: "700", fontSize: "16px", cursor: "pointer" }}>{v.payCta}</button>
+                <span style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
+                  <b style={{ fontSize: "16px" }}>تواصل معنا على أي رقم</b>
+                  {(v.chats || []).map((c) => (
+                    <button key={c.key} type="button" className="wa" onClick={c.go} disabled={v.busy}>
+                      <WhatsApp />
+                      <span style={{ direction: "ltr" }}>{c.no}</span>
+                      <span style={{ marginInlineStart: "auto", fontSize: "13px", fontWeight: "500" }}>{v.busy ? 'لحظة…' : 'افتح الواتساب ←'}</span>
+                    </button>
+                  ))}
+                </span>
                 <button type="button" onClick={v.payBack} style={{ alignSelf: "center", border: "0", background: "transparent", color: "#086577", fontFamily: "inherit", fontWeight: "700", fontSize: "14px", cursor: "pointer", padding: "8px 14px" }}>رجوع وتعديل الطلب</button>
               </div>
           ) : null}
@@ -256,6 +271,17 @@ export default function SubscribeView({ v }) {
                 </div>
                 {v.hasReq ? (
                   <span style={{ fontSize: "13px", color: "#086577", fontWeight: "700" }}>طلب التخصيص وصلنا، وبنكلّمك خلال يومين عمل</span>
+                ) : null}
+                {v.toPay ? (
+                  <span style={{ width: "100%", display: "flex", flexDirection: "column", gap: "10px" }}>
+                    {(v.chats || []).map((c) => (
+                      <a key={c.key} className="wa" href={c.href} target="_blank" rel="noopener noreferrer">
+                        <WhatsApp />
+                        <span style={{ direction: "ltr" }}>{c.no}</span>
+                        <span style={{ marginInlineStart: "auto", fontSize: "13px", fontWeight: "500" }}>افتح الواتساب ←</span>
+                      </a>
+                    ))}
+                  </span>
                 ) : null}
                 <A href="Dashboard.dc.html" style={{ height: "50px", padding: "0 26px", borderRadius: "999px", background: "#0A2A43", color: "#FFFFFF", fontWeight: "700", textDecoration: "none", display: "inline-flex", alignItems: "center" }}>ادخل لوحتك</A>
                 <span style={{ fontSize: "13px", color: "#4A5B68", marginTop: "6px" }}>تابعنا وتواصل معنا</span>

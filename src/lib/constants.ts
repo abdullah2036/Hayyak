@@ -33,6 +33,9 @@ export const CHANNELS = ['self', 'email', 'whatsapp'] as const;
 export const CHANNEL_NAMES: Record<string, string> = { self: 'أرسلها بنفسي', email: 'حيّــاك ترسلها بالإيميل', whatsapp: 'حيّــاك ترسلها بالواتساب' };
 export const CHANNEL_SHORT: Record<string, string> = { self: 'بنفسه', email: 'إيميل', whatsapp: 'واتساب', free: 'مجاني' };
 
+/** Where people pay: the team's WhatsApp numbers, with the country code and without the 0 after it. */
+export const SALES_WHATSAPP = ['966532245549', '966555972970'];
+
 export const CREDIT_DAYS = 30;
 export const SEND_LEAD_HOURS = 48;
 export const CERT_LINK_DAYS = 30;

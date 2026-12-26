@@ -6,7 +6,7 @@ Animated invitations with RSVP, attendance by code or QR, and certificates. Arab
 - **Studio** (its own address, `STUDIO_URL`): the Hayyak team's admin: analytics, prices and discounts, orders, credit, designs, requests, team, audit log.
 - **Guest pages** (`/i/…`, `/a/…`, `/c/…`): the animated invitation, registration, check-in and certificate.
 
-Live on Netlify (two projects from this repository: the site and the Studio) with Supabase Postgres and Gmail for email. There is no payment gateway, people pay by direct transfer: an order emails the team, who send the buyer the transfer details and add the credit in the Studio when the money arrives. An order that a discount code makes free is credited at once.
+Live on Netlify (two projects from this repository: the site and the Studio) with Supabase Postgres and Gmail for email. There is no payment gateway, people pay by direct transfer: the buyer picks one of the team's WhatsApp numbers (`SALES_WHATSAPP` in `src/lib/constants.ts`), which places the order and opens the chat with it. The team is emailed too, and adds the credit in the Studio when the money arrives. An order that a discount code makes free is credited at once.
 
 ## Run it on your computer
 

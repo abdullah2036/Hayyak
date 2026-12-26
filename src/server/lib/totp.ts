@@ -20,12 +20,22 @@ function at(secret: string, step: number) {
   const o = h[19]! & 15;
   return String((h.readUInt32BE(o) & 0x7fffffff) % 1_000_000).padStart(6, '0');
 }
+/** A minute either way: phone clocks drift, and typing takes time. */
+const WINDOW = 2;
 /** Returns the step the code belongs to, or 0. A step that was already used (or an older one) is refused. */
 export function checkTotp(secret: string, code: string, lastStep: number, now = Date.now()) {
   if (!/^\d{6}$/.test(code)) return 0;
   const cur = Math.floor(now / 30_000);
   let found = 0;
-  for (const s of [cur - 1, cur, cur + 1]) if (timingSafeEqual(Buffer.from(at(secret, s)), Buffer.from(code)) && s > lastStep) found = s;
+  for (let s = cur - WINDOW; s <= cur + WINDOW; s++) if (timingSafeEqual(Buffer.from(at(secret, s)), Buffer.from(code)) && s > lastStep) found = s;
   return found;
+}
+/** Why a code was refused: it was used already, or the phone's clock is up to ten minutes off. '' when it is simply wrong. */
+export function totpHint(secret: string, code: string, lastStep: number, now = Date.now()): '' | 'used' | 'clock' {
+  if (!/^\d{6}$/.test(code)) return '';
+  const cur = Math.floor(now / 30_000);
+  for (let s = cur - WINDOW; s <= cur + WINDOW; s++) if (at(secret, s) === code) return s <= lastStep ? 'used' : '';
+  for (let k = WINDOW + 1; k <= 20; k++) if (at(secret, cur - k) === code || at(secret, cur + k) === code) return 'clock';
+  return '';
 }
 export const totpUri = (secret: string, email: string) => `otpauth://totp/${encodeURIComponent(`Hayyak Studio:${email}`)}?secret=${secret}&issuer=${encodeURIComponent('Hayyak Studio')}`;

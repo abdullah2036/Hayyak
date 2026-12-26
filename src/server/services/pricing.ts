@@ -154,11 +154,11 @@ export async function placeOrder(me: { orgId: string; orgName: string; userId: s
   if (!r.done) await tellSales(r.number, r.total, `${o.count} دعوة`, me.orgName).catch((e) => console.error('[mail]', e));
   return r;
 }
-/** The buyer was told "we will contact you", so whoever handles sales hears about it. The phone number stays in the Studio. */
+/** Whoever handles sales hears about every order to pay, also when the buyer never writes on WhatsApp. The phone number stays in the Studio. */
 async function tellSales(number: string, total: number, what: string, who: string) {
   const team = await (await db()).select().from(staff).where(eq(staff.status, 'active'));
   for (const m of team.filter((x) => can(x.role, 'sales'))) {
-    await send({ to: m.email, subject: `طلب شراء جديد ${number} · ${sar(total)}`, title: `طلب شراء جديد ${number}`, lines: [`${who} طلب ${what} بمبلغ ${sar(total)}. تواصل معه ببيانات التحويل، ولما يوصل المبلغ نزّل الرصيد من صفحة «الرصيد والمبيعات».`], button: { label: 'افتح الاستوديو', url: `${studioOrigin() || appUrl()}/studio` } });
+    await send({ to: m.email, subject: `طلب شراء جديد ${number} · ${sar(total)}`, title: `طلب شراء جديد ${number}`, lines: [`${who} طلب ${what} بمبلغ ${sar(total)}. بيكلّمكم على الواتساب عشان يحوّل، ولو ما كلّمكم تلقون رقمه في الاستوديو. لما يوصل المبلغ نزّل الرصيد من صفحة «الرصيد والمبيعات».`], button: { label: 'افتح الاستوديو', url: `${studioOrigin() || appUrl()}/studio` } });
   }
 }
 

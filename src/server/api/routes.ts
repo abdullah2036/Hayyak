@@ -29,11 +29,12 @@ const code4 = z.string().transform((s) => s.replace(/[٠-٩]/g, (d) => String('�
 const when = z.coerce.date().refine((d) => d.getFullYear() >= 2024 && d.getFullYear() < 2100, 'التاريخ غير صحيح');
 
 /* ---------- accounts ---------- */
-pub('POST', '/auth/signup', { body: z.object({ name: str(80, 2, 'اكتب اسمك'), email, password }), rate: [20, 600] }, async (c) => { await auth.signup(c.body, meta(c)); });
-pub('POST', '/auth/verify', { body: z.object({ email, code: code6 }), rate: [40, 600] }, async (c) => { await auth.verifySignup(c.body.email, c.body.code, meta(c)); });
+pub('POST', '/auth/signup', { body: z.object({ name: str(80, 2, 'اكتب اسمك'), email, password }), rate: [40, 600] }, async (c) => { await auth.signup(c.body, meta(c)); });
+pub('POST', '/auth/verify', { body: z.object({ email, code: code6 }), rate: [80, 600] }, async (c) => auth.verifyCode(c.body.email, c.body.code, meta(c)));
+pub('POST', '/auth/resend', { body: z.object({ email }), rate: [60, 600] }, async (c) => { await auth.resend(c.body.email, meta(c)); });
 pub('POST', '/auth/login', { body: z.object({ email, password }), rate: [60, 600] }, async (c) => auth.login(c.body, meta(c)));
-pub('POST', '/auth/login/verify', { body: z.object({ email, code: code6 }), rate: [40, 600] }, async (c) => { await auth.verifyLogin(c.body.email, c.body.code, meta(c)); });
-pub('POST', '/auth/forgot', { body: z.object({ email }), rate: [10, 600] }, async (c) => { await auth.forgot(c.body.email, meta(c)); });
+pub('POST', '/auth/login/verify', { body: z.object({ email, code: code6 }), rate: [40, 600] }, async (c) => auth.verifyCode(c.body.email, c.body.code, meta(c))); // pages opened before the two were joined
+pub('POST', '/auth/forgot', { body: z.object({ email }), rate: [30, 600] }, async (c) => { await auth.forgot(c.body.email, meta(c)); });
 pub('POST', '/auth/reset', { body: z.object({ email, code: code6, password }), rate: [30, 600] }, async (c) => { await auth.reset(c.body, meta(c)); });
 pub('POST', '/auth/logout', {}, async () => { await endSession('user'); });
 user('POST', '/auth/password', { body: z.object({ current: password, next: password }), write: false }, async (c) => { await auth.changePassword(c.me.user, c.me.session.id, c.body, meta(c)); });
@@ -286,6 +287,7 @@ pub('POST', '/a/:qr', { rate: [300, 60] }, async (c) => {
 pub('POST', '/studio/login', { body: z.object({ email }), rate: [20, 600] }, async (c) => { await auth.studioStart(c.body.email, meta(c)); });
 pub('POST', '/studio/verify', { body: z.object({ email, code: code6 }), rate: [30, 600] }, async (c) => auth.studioVerify(c.body.email, c.body.code, meta(c)));
 pub('POST', '/studio/mfa', { body: z.object({ code: str(20, 6) }), rate: [30, 600] }, async (c) => auth.studioMfa(c.body.code, meta(c)));
+pub('POST', '/studio/pass', { rate: [60, 60] }, async () => auth.studioPass());
 pub('POST', '/studio/logout', {}, async () => { await endSession('staff'); });
 studio('POST', '/studio/sends/:id/advance', 'sends', {}, async (c) => st.advanceSend(c.me, uuid(c.params.id), c.ip));
 studio('POST', '/studio/sends/:id/recipients', 'sends', {}, async (c) => ({ rows: await st.recipients(c.me, uuid(c.params.id), c.ip) }));

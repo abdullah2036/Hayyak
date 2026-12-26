@@ -171,7 +171,7 @@ export async function saveService(me: StaffCtx, id: string | null, p: { name?: s
 export async function customers(q: string) {
   const d = await db();
   const like = '%' + q.replace(/[\\%_]/g, (c) => '\\' + c) + '%';
-  const rows = await d.select().from(orgs).where(q ? ilike(orgs.name, like) : undefined).orderBy(desc(orgs.createdAt)).limit(200);
+  const rows = await d.select().from(orgs).where(q ? ilike(orgs.name, like) : undefined).orderBy(desc(orgs.createdAt)).limit(1000);
   const ids = rows.map((r) => r.id);
   if (!ids.length) return [];
   const lots = await d.select().from(creditLots).where(and(inArray(creditLots.orgId, ids), or(isNull(creditLots.expiresAt), gte(creditLots.expiresAt, new Date()))));
