@@ -29,6 +29,13 @@
       "when": 1795977281837,
       "tag": "0003_clean_emails",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798359167785,
+      "tag": "0004_host_name",
+      "breakpoints": true
     }
   ]
 }

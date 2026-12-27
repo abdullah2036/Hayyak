@@ -3,7 +3,7 @@ import { and, asc, desc, eq, inArray, isNull, ne, or, sql } from 'drizzle-orm';
 import { MAX_GUESTS, PAID_SEALS, PHOTO_PATTERN, SEND_LEAD_HOURS } from '@/lib/constants';
 import { time, weekdayDate } from '@/lib/dates';
 import {
-  db, assets, attendance, certificates, customDesigns, guests, invitationLog, invitations, orgs, sendRequests,
+  db, assets, attendance, certConfigs, certificates, customDesigns, guests, invitationLog, invitations, orgs, sendRequests,
   type Channel, type DB, type InvStatus,
 } from '../db';
 import { token } from '../lib/crypto';
@@ -27,6 +27,10 @@ export function liveStatus(i: Pick<Inv, 'status' | 'startsAt' | 'durationMin'>):
   const end = endOf(i);
   return i.status === 'sent' && end && end < new Date() ? 'ended' : i.status;
 }
+/** The name guests see: the one written on the invitation, or the account's own. */
+export const hostOf = (i: Pick<Inv, 'hostName'>, org: { name: string }) => i.hostName || org.name;
+/** The parts of a certificate that carry that name, until the organiser writes something else. */
+export const certNames = (name: string) => ({ org: name, certLine: `يشهد ${name} بأنّ`, enLine: `${name} certifies that` });
 export const STATUS_AR: Record<InvStatus, string> = { draft: 'مسودة', scheduled: 'مجدولة', sent: 'مُرسلة', ended: 'انتهت' };
 
 export const linkOf = (i: Pick<Inv, 'slug'>, g?: Pick<Guest, 'token'>) => `${appUrl()}/i/${i.slug}${g ? '/' + g.token : ''}`;
@@ -85,10 +89,30 @@ async function designVisible(orgId: string, id: string, kind: 'seal' | 'colors' 
 export type DraftPatch = Partial<
   Pick<
     Inv,
-    | 'audience' | 'pattern' | 'color' | 'seal' | 'photoAssetId' | 'title' | 'latin' | 'eventLabel' | 'startsAt' | 'durationMin' | 'online' | 'placeName' | 'placeArea' | 'mapUrl' | 'platform' | 'liveUrl'
+    | 'audience' | 'pattern' | 'color' | 'seal' | 'photoAssetId' | 'title' | 'hostName' | 'latin' | 'eventLabel' | 'startsAt' | 'durationMin' | 'online' | 'placeName' | 'placeArea' | 'mapUrl' | 'platform' | 'liveUrl'
     | 'sendBy' | 'sendChannels' | 'message' | 'scheduledAt' | 'reminders' | 'cap' | 'closesAt' | 'customPatternId' | 'customColorsId' | 'customSealId' | 'customLoadingId'
   >
 >;
+
+/**
+ * What to store when an invitation gets another name. The account's own name is stored as empty, so it keeps following the
+ * account. A certificate that was saved with the old name moves along, except for the lines the organiser wrote.
+ */
+async function renamed(tx: DB, inv: Inv, to: string): Promise<string> {
+  if (to === inv.hostName) return to;
+  const [org] = await tx.select({ name: orgs.name }).from(orgs).where(eq(orgs.id, inv.orgId));
+  const hostName = to === org!.name ? '' : to;
+  const [row] = await tx.select({ c: certConfigs.config }).from(certConfigs).where(eq(certConfigs.invitationId, inv.id));
+  if (row) {
+    const c = row.c as Record<string, unknown>;
+    const was = certNames(hostOf(inv, org!));
+    const now = certNames(hostName || org!.name);
+    const next = { ...c };
+    for (const k of ['org', 'certLine', 'enLine'] as const) if (c[k] === was[k]) next[k] = now[k];
+    await tx.update(certConfigs).set({ config: next as typeof row.c }).where(eq(certConfigs.invitationId, inv.id));
+  }
+  return hostName;
+}
 
 export async function saveDraft(orgId: string, id: string, p: DraftPatch) {
   const inv = await own(orgId, id);
@@ -102,6 +126,7 @@ export async function saveDraft(orgId: string, id: string, p: DraftPatch) {
   if (p.customColorsId) await designVisible(orgId, p.customColorsId, 'colors');
   if (p.customSealId) await designVisible(orgId, p.customSealId, 'seal');
   if (p.customLoadingId) await designVisible(orgId, p.customLoadingId, 'loading');
+  if (p.hostName !== undefined) p = { ...p, hostName: await renamed(d, inv, p.hostName) };
   const [r] = await d.update(invitations).set({ ...p, updatedAt: new Date() }).where(and(eq(invitations.id, id), eq(invitations.orgId, orgId))).returning();
   return r!;
 }
@@ -116,7 +141,7 @@ export async function removeDraft(orgId: string, id: string) {
 export async function duplicate(orgId: string, userId: string, id: string) {
   const i = await own(orgId, id);
   return createDraft(orgId, userId, {
-    audience: i.audience, pattern: i.pattern, color: i.color, seal: i.seal, photoAssetId: i.photoAssetId, title: i.title, latin: i.latin, eventLabel: i.eventLabel, durationMin: i.durationMin,
+    audience: i.audience, pattern: i.pattern, color: i.color, seal: i.seal, photoAssetId: i.photoAssetId, title: i.title, hostName: i.hostName, latin: i.latin, eventLabel: i.eventLabel, durationMin: i.durationMin,
     online: i.online, placeName: i.placeName, placeArea: i.placeArea, mapUrl: i.mapUrl, platform: i.platform, customPatternId: i.customPatternId, customColorsId: i.customColorsId, customSealId: i.customSealId, customLoadingId: i.customLoadingId,
   });
 }
@@ -247,17 +272,25 @@ export async function publish(orgId: string, id: string) {
   });
 }
 
-/** Changes the date or the place after sending, and tells everyone who can be reached. */
-export async function updateEvent(orgId: string, id: string, p: { startsAt: Date; placeName: string; placeArea?: string; mapUrl?: string; liveUrl?: string }) {
+/** Changes the date, the place or the name after sending. A new date or place is emailed to everyone who can be reached. */
+export async function updateEvent(orgId: string, id: string, p: { hostName?: string; startsAt: Date; placeName: string; placeArea?: string; mapUrl?: string; liveUrl?: string }) {
   const inv = await own(orgId, id);
   if (liveStatus(inv) === 'ended') throw bad('المناسبة انتهت');
-  if (p.startsAt <= new Date()) throw bad('الموعد الجديد فات');
+  const timeChanged = inv.startsAt?.getTime() !== p.startsAt.getTime();
+  if (timeChanged && p.startsAt <= new Date()) throw bad('الموعد الجديد فات');
   await limit(`evt:${id}`, 10, 3600);
   const d = await db();
-  const timeChanged = inv.startsAt?.getTime() !== p.startsAt.getTime();
   const next = { placeName: p.placeName, placeArea: p.placeArea ?? inv.placeArea, mapUrl: p.mapUrl ?? inv.mapUrl, liveUrl: p.liveUrl ?? inv.liveUrl };
   // Saving without a change must not email every guest "something changed".
   const changed = timeChanged || next.placeName !== inv.placeName || next.placeArea !== inv.placeArea || next.mapUrl !== inv.mapUrl || next.liveUrl !== inv.liveUrl;
+  if (p.hostName !== undefined && p.hostName !== inv.hostName) {
+    const hostName = await renamed(d, inv, p.hostName);
+    if (hostName !== inv.hostName) {
+      await d.update(invitations).set({ hostName, updatedAt: new Date() }).where(eq(invitations.id, id));
+      inv.hostName = hostName;
+      if (inv.status !== 'draft') await log(d, id, 'تعدّل اسم صاحب الدعوة', hostName, 'info');
+    }
+  }
   if (!changed) return { notified: 0 };
   await d.transaction(async (t) => {
     const tx = t as unknown as DB;
@@ -269,11 +302,12 @@ export async function updateEvent(orgId: string, id: string, p: { startsAt: Date
   });
   if (inv.status !== 'sent') return { notified: 0 };
   const [org] = await d.select().from(orgs).where(eq(orgs.id, orgId));
+  const from = hostOf(inv, org!);
   const rows = (await guestsOf(orgId, id)).filter((g) => g.charged && g.email && g.status !== 'no');
   for (const g of rows) {
     await send({
-      to: g.email, guestId: g.id, fromName: org!.name, subject: `تعديل على «${inv.title}»`, title: `حيّاك يا ${g.name.split(' ')[0]}`,
-      lines: [`تعدّل موعد أو مكان «${inv.title}».`, `${weekdayDate(p.startsAt)} · ${time(p.startsAt)}${p.placeName ? '\n' + p.placeName : ''}`], button: { label: 'افتح دعوتك', url: linkOf(inv, g) }, note: `من ${org!.name} عبر حيّــاك`,
+      to: g.email, guestId: g.id, fromName: from, subject: `تعديل على «${inv.title}»`, title: `حيّاك يا ${g.name.split(' ')[0]}`,
+      lines: [`تعدّل موعد أو مكان «${inv.title}».`, `${weekdayDate(p.startsAt)} · ${time(p.startsAt)}${p.placeName ? '\n' + p.placeName : ''}`], button: { label: 'افتح دعوتك', url: linkOf(inv, g) }, note: `من ${from} عبر حيّــاك`,
     });
   }
   return { notified: rows.length };
@@ -301,11 +335,12 @@ export async function remindNow(orgId: string, id: string) {
 export async function deliverReminder(inv: Inv, rows: Guest[], label: string) {
   const d = await db();
   const [org] = await d.select().from(orgs).where(eq(orgs.id, inv.orgId));
+  const from = hostOf(inv, org!);
   const mail = rows.filter((g) => g.email);
   for (const g of mail) {
     await send({
-      to: g.email, guestId: g.id, fromName: org!.name, subject: `تذكير: ${inv.title}`, title: `حيّاك يا ${g.name.split(' ')[0]}`, lines: [reminderText(inv)],
-      button: { label: 'افتح دعوتك', url: linkOf(inv, g) }, note: `من ${org!.name} عبر حيّــاك`,
+      to: g.email, guestId: g.id, fromName: from, subject: `تذكير: ${inv.title}`, title: `حيّاك يا ${g.name.split(' ')[0]}`, lines: [reminderText(inv)],
+      button: { label: 'افتح دعوتك', url: linkOf(inv, g) }, note: `من ${from} عبر حيّــاك`,
     });
   }
   const phoneOnly = rows.filter((g) => !g.email && g.phone);

@@ -11,7 +11,7 @@ import { real } from './analytics';
 import { resetTotp } from './auth';
 import { grant } from './credit';
 import { discountList, pricing } from './pricing';
-import { linkOf, log, personalMessage, reminderText, type Guest } from './invitations';
+import { hostOf, linkOf, log, personalMessage, reminderText, type Guest } from './invitations';
 
 const actor = (me: StaffCtx, ip: string): Actor => ({ type: 'staff', id: me.staff.id, name: me.staff.name, ip });
 const monthStart = (back = 0) => {
@@ -44,11 +44,11 @@ export async function overview() {
 export async function sends() {
   const d = await db();
   const rows = await d
-    .select({ r: sendRequests, title: invitations.title, startsAt: invitations.startsAt, scheduledAt: invitations.scheduledAt, org: orgs.name })
+    .select({ r: sendRequests, title: invitations.title, startsAt: invitations.startsAt, scheduledAt: invitations.scheduledAt, host: invitations.hostName, org: orgs.name })
     .from(sendRequests).innerJoin(invitations, eq(invitations.id, sendRequests.invitationId)).innerJoin(orgs, eq(orgs.id, sendRequests.orgId))
     .orderBy(asc(sendRequests.status), asc(invitations.startsAt)).limit(200);
   return rows.map((x) => ({
-    id: x.r.id, inv: x.title, who: x.org, n: x.r.count, kind: x.r.kind, status: x.r.status,
+    id: x.r.id, inv: x.title, who: x.host ? `${x.host} (حساب ${x.org})` : x.org, n: x.r.count, kind: x.r.kind, status: x.r.status,
     ch: x.r.channels.map((c) => CHANNEL_SHORT[c]).join(' و'), whatsapp: x.r.channels.includes('whatsapp'),
     when: `المناسبة ${until(x.startsAt)}${x.scheduledAt && x.scheduledAt > new Date() ? ` · يبون الإرسال ${dayMonth(x.scheduledAt)} ${time(x.scheduledAt)}` : ''}`,
   }));
@@ -67,6 +67,7 @@ const reach = async (invitationId: string, kind: string) => {
 /** New -> sending: the invitation goes live and every email is queued. Sending -> sent: closes the request. */
 export async function advanceSend(me: StaffCtx, id: string, ip: string) {
   const { r, i, o } = await sendReq(id);
+  const from = hostOf(i, o);
   const d = await db();
   if (r.status >= 2) throw bad('الطلب منتهي');
   const moved = await d.update(sendRequests).set({ status: r.status + 1, updatedAt: new Date() }).where(and(eq(sendRequests.id, id), eq(sendRequests.status, r.status))).returning({ id: sendRequests.id });
@@ -77,7 +78,7 @@ export async function advanceSend(me: StaffCtx, id: string, ip: string) {
     if (r.channels.includes('email')) {
       // An invitation email already queued by an earlier request (still waiting to leave) is not queued twice.
       for (const g of list.filter((x) => x.email && !(r.kind === 'invite' && x.sentVia === 'إيميل'))) {
-        await send({ to: g.email, guestId: g.id, fromName: o.name, subject: r.kind === 'invite' ? `دعوتك إلى «${i.title}»` : `تذكير: ${i.title}`, title: r.kind === 'invite' ? 'عندك دعوة' : `حيّاك يا ${g.name.split(' ')[0]}`, lines: [r.kind === 'invite' ? personalMessage(i, g) : reminderText(i)], button: { label: 'افتح دعوتك', url: linkOf(i, g) }, note: `من ${o.name} عبر حيّــاك` });
+        await send({ to: g.email, guestId: g.id, fromName: from, subject: r.kind === 'invite' ? `دعوتك إلى «${i.title}»` : `تذكير: ${i.title}`, title: r.kind === 'invite' ? 'عندك دعوة' : `حيّاك يا ${g.name.split(' ')[0]}`, lines: [r.kind === 'invite' ? personalMessage(i, g) : reminderText(i)], button: { label: 'افتح دعوتك', url: linkOf(i, g) }, note: `من ${from} عبر حيّــاك` });
       }
       await d.update(guests).set({ sentVia: 'إيميل' }).where(and(eq(guests.invitationId, i.id), ne(guests.email, ''), eq(guests.sentVia, '')));
     }
@@ -86,7 +87,7 @@ export async function advanceSend(me: StaffCtx, id: string, ip: string) {
     await d.update(guests).set({ sentAt: new Date() }).where(and(eq(guests.invitationId, i.id), eq(guests.charged, true), isNull(guests.sentAt)));
     await log(d, i.id, `حيّــاك أرسلتها باسمك لـ ${r.count} مدعو`, `${dayMonth(new Date())} · ${time(new Date())} · ${r.channels.map((c) => CHANNEL_SHORT[c]).join(' و')}`, 'main');
     const own = await d.select({ email: users.email }).from(memberships).innerJoin(users, eq(users.id, memberships.userId)).where(and(eq(memberships.orgId, o.id), eq(memberships.role, 'owner')));
-    for (const u of own) await send({ to: u.email, subject: `أُرسلت دعوات «${i.title}»`, title: 'أُرسلت دعواتك', lines: [`أرسلنا ${r.count} دعوة باسم ${o.name}. تابع الردود من لوحتك.`], button: { label: 'تابع الردود', url: `${appUrl()}/app/invitations/${i.id}` } });
+    for (const u of own) await send({ to: u.email, subject: `أُرسلت دعوات «${i.title}»`, title: 'أُرسلت دعواتك', lines: [`أرسلنا ${r.count} دعوة باسم ${from}. تابع الردود من لوحتك.`], button: { label: 'تابع الردود', url: `${appUrl()}/app/invitations/${i.id}` } });
   }
   await audit(actor(me, ip), r.status === 0 ? 'بدأ إرسال دعوات' : 'أنهى إرسال دعوات', { detail: `«${i.title}» · ${r.count} مدعو`, reason: 'طلب إرسال من المستخدم', orgId: o.id });
   return { status: r.status + 1 };

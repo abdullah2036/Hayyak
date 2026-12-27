@@ -133,7 +133,7 @@ export default function PrivacyView({ v }) {
                 </span>
                 <h2 style={{ margin: "0", fontFamily: "TD, TDx, serif", fontWeight: "700", fontSize: "32px", lineHeight: "1.3" }}>ما نبيع بياناتك</h2>
               </span>
-              <p style={{ margin: "0", fontSize: "18px", lineHeight: "1.9", color: "#2C4A5C", textAlign: "right" }}>نشاركها فقط مع مزودين يشغّلون الخدمة مثل بوابة الدفع، وما نحفظ بيانات بطاقتك عندنا</p>
+              <p style={{ margin: "0", fontSize: "18px", lineHeight: "1.9", color: "#2C4A5C", textAlign: "right" }}>نشاركها فقط مع مزودين يشغّلون الخدمة مثل الاستضافة والبريد. والدفع بتحويل مباشر، فما نطلب منك بيانات بطاقتك</p>
             </article>
             <article className="sec glass2" style={{ borderRadius: "32px", padding: "30px", display: "flex", flexDirection: "column", gap: "18px", animationDelay: "0.52s" }}>
               <span style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "12px", textAlign: "center" }}>
@@ -170,7 +170,7 @@ export default function PrivacyView({ v }) {
             </span>
             <A href="mailto:hayyakinfo@gmail.com" style={{ height: "54px", padding: "0 28px", borderRadius: "999px", background: "#0A2A43", color: "#FFFFFF", textDecoration: "none", fontWeight: "700", fontSize: "16px", display: "inline-flex", alignItems: "center", direction: "ltr" }}>hayyakinfo@gmail.com</A>
           </div>
-          <span style={{ fontSize: "14px", color: "#4A5B68", textAlign: "center" }}>آخر تحديث 28 أكتوبر 2026</span>
+          <span style={{ fontSize: "14px", color: "#4A5B68", textAlign: "center" }}>آخر تحديث 27 ديسمبر 2026</span>
         </div>
         {" "}
         <footer style={{ padding: "0 24px 40px", display: "flex", justifyContent: "center", gap: "22px", flexWrap: "wrap", fontSize: "14px", color: "#4A5B68" }}>

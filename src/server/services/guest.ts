@@ -8,7 +8,7 @@ import { AppError, appUrl, bad, hit, limit, notFound } from '../lib/core';
 import { send } from '../lib/mail';
 import { balance, spend } from './credit';
 import { certFor, isOpen, sessionsOf, type CertConfig } from './attendance';
-import { endOf, linkOf, liveStatus, lookOf, type Guest, type Inv, type Look } from './invitations';
+import { endOf, hostOf, linkOf, liveStatus, lookOf, type Guest, type Inv, type Look } from './invitations';
 
 const SLUG = /^[a-z0-9]{4,24}$/;
 
@@ -47,7 +47,7 @@ export async function viewOf(inv: Inv): Promise<InvView> {
   const end = endOf(inv);
   return {
     slug: inv.slug, look: await lookOf(inv), audience: inv.audience, startsAt: inv.startsAt?.toISOString() ?? null, durationMin: inv.durationMin, online: inv.online, placeName: inv.placeName, placeArea: inv.placeArea,
-    mapUrl: inv.mapUrl, platform: inv.platform, liveUrl: inv.liveUrl, org: { name: org!.name, logo: org!.logoAssetId ? `/api/assets/${org!.logoAssetId}` : '' }, ended: Boolean(end && end < new Date()), free: true, url: linkOf(inv),
+    mapUrl: inv.mapUrl, platform: inv.platform, liveUrl: inv.liveUrl, org: { name: hostOf(inv, org!), logo: org!.logoAssetId ? `/api/assets/${org!.logoAssetId}` : '' }, ended: Boolean(end && end < new Date()), free: true, url: linkOf(inv),
   };
 }
 
@@ -197,7 +197,7 @@ export async function register(inv: Inv, p: { name: string; email: string }, ip:
   if (!r.again) {
     // One email per registration, with the personal link, so it can also be opened from another phone later.
     const [org] = await d.select().from(orgs).where(eq(orgs.id, inv.orgId));
-    await send({ to: p.email, guestId: r.g.id, fromName: org!.name, subject: `دعوتك إلى «${inv.title}»`, title: `حيّاك يا ${r.g.name.split(' ')[0]}`, lines: [`يسعدنا حضورك «${inv.title}». هذي دعوتك باسمك:`], button: { label: 'افتح دعوتك', url: linkOf(inv, r.g) }, note: `من ${org!.name} عبر حيّــاك` });
+    await send({ to: p.email, guestId: r.g.id, fromName: hostOf(inv, org!), subject: `دعوتك إلى «${inv.title}»`, title: `حيّاك يا ${r.g.name.split(' ')[0]}`, lines: [`يسعدنا حضورك «${inv.title}». هذي دعوتك باسمك:`], button: { label: 'افتح دعوتك', url: linkOf(inv, r.g) }, note: `من ${hostOf(inv, org!)} عبر حيّــاك` });
   }
   return { token: r.g.token, again: r.again };
 }
@@ -217,7 +217,7 @@ export async function received(email: string) {
   const ids = rows.map((r) => r.g.id);
   const att = ids.length ? await d.select().from(attendance).where(and(inArray(attendance.guestId, ids), eq(attendance.complete, true))) : [];
   const certs = ids.length ? await d.select().from(certificates).where(inArray(certificates.guestId, ids)) : [];
-  return rows.map((r) => ({ ...r, att: att.find((a) => a.guestId === r.g.id) ?? null, certs: certs.filter((c) => c.guestId === r.g.id) }));
+  return rows.map((r) => ({ ...r, org: hostOf(r.i, { name: r.org }), att: att.find((a) => a.guestId === r.g.id) ?? null, certs: certs.filter((c) => c.guestId === r.g.id) }));
 }
 
 export async function certByCode(code: string) {

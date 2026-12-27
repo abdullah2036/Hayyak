@@ -9,7 +9,7 @@ import { balance } from './credit';
 import { certFor, isOpen, nameRequestsOf, roster, sessionsOf, thankTargets } from './attendance';
 import { received } from './guest';
 import { publicPricing } from './pricing';
-import { attendanceCounts, defaultMessage, guestsOf, linkOf, list, liveStatus, lookOf, NOSTATS, own, personalMessage, reminderText, shortLink, statsFor, STATUS_AR, type Guest, type Inv } from './invitations';
+import { attendanceCounts, defaultMessage, guestsOf, hostOf, linkOf, list, liveStatus, lookOf, NOSTATS, own, personalMessage, reminderText, shortLink, statsFor, STATUS_AR, type Guest, type Inv } from './invitations';
 import { serviceList } from './studio';
 
 const iso = (d: Date | null | undefined) => (d ? d.toISOString() : null);
@@ -46,7 +46,7 @@ const card = async (me: UserCtx, i: Inv, s = NOSTATS) => ({
   id: i.id, title: i.title || 'دعوة بدون عنوان', latin: i.latin, status: STATUS_AR[liveStatus(i)], audience: i.audience === 'private' ? 'خاصة' : 'عامة', by: i.audience === 'public' ? 'رابط للنشر' : i.sendBy === 'hayyak' ? 'حيّــاك ترسلها' : 'ترسلها بنفسك',
   date: i.startsAt ? weekdayDate(i.startsAt) : 'بدون موعد', short: i.startsAt ? dayMonth(i.startsAt) : '—', time: i.startsAt ? time(i.startsAt) : '', place: i.online ? i.platform : i.placeName, eventLabel: i.eventLabel, slug: i.slug,
   // A thumbnail shows the same card the guest gets, so it needs the event's own details.
-  look: { ...(await lookOf(i)), info: { entity: me.org.name, logo: me.org.logoAssetId ? `/api/assets/${me.org.logoAssetId}` : '', startsAt: iso(i.startsAt), durationMin: i.durationMin, online: i.online, placeName: i.placeName, placeArea: i.placeArea, platform: i.platform, liveUrl: i.liveUrl } },
+  look: { ...(await lookOf(i)), info: { entity: hostOf(i, me.org), logo: me.org.logoAssetId ? `/api/assets/${me.org.logoAssetId}` : '', startsAt: iso(i.startsAt), durationMin: i.durationMin, online: i.online, placeName: i.placeName, placeArea: i.placeArea, platform: i.platform, liveUrl: i.liveUrl } },
   until: i.startsAt ? until(i.startsAt) : '', scheduled: i.scheduledAt ? dayMonth(i.scheduledAt) : '', stats: s, startsAt: iso(i.startsAt),
 });
 
@@ -114,7 +114,7 @@ export async function detail(me: UserCtx, id: string) {
   const day = i.startsAt ? new Date(i.startsAt.getTime() - 864e5) : null;
   const h3 = i.startsAt ? new Date(i.startsAt.getTime() - 3 * 36e5) : null;
   return {
-    ...(await card(me, i, stats)), raw: { status: liveStatus(i), audience: i.audience, sendBy: i.sendBy, online: i.online, placeName: i.placeName, placeArea: i.placeArea, mapUrl: i.mapUrl, liveUrl: i.liveUrl, date: inputDate(i.startsAt), time: inputTime(i.startsAt) },
+    ...(await card(me, i, stats)), host: hostOf(i, me.org), raw: { status: liveStatus(i), audience: i.audience, sendBy: i.sendBy, online: i.online, placeName: i.placeName, placeArea: i.placeArea, mapUrl: i.mapUrl, liveUrl: i.liveUrl, date: inputDate(i.startsAt), time: inputTime(i.startsAt) },
     link: shortLink(i), url: linkOf(i), message: i.audience === 'public' ? `${i.message || defaultMessage(i)}\n${linkOf(i)}` : '', guests: i.archivedAt ? [] : await guestRows(me.org.id, id), archived: Boolean(i.archivedAt),
     reminders: { ...i.reminders, dayText: day ? `${weekdayDate(day)} · ${time(day)} · للي ما ردّوا واللي أكّدوا` : '', hoursText: h3 ? `${weekdayDate(h3)} · ${time(h3)} · للي أكّدوا` : '' },
     cert: { tpl: ['قالب فاتح', 'قالب غامق', 'تصميمكم'][config.tpl]!, lang: config.lang === 'bi' ? 'عربي وإنجليزي' : 'عربي' },
@@ -158,7 +158,7 @@ export async function createScreen(me: UserCtx, id: string | null) {
     designs, guests: (await guestsOf(me.org.id, id)).map((g) => ({ id: g.id, n: g.name, p: g.phone, e: g.email, s: g.seal })),
     draft: {
       id: i.id, slug: i.slug, status: i.status, audience: i.audience, pattern: i.pattern, color: i.color, seal: i.seal, photoAssetId: i.photoAssetId, customPatternId: i.customPatternId, customColorsId: i.customColorsId, customSealId: i.customSealId, customLoadingId: i.customLoadingId,
-      title: i.title, latin: i.latin, eventLabel: i.eventLabel, date: inputDate(i.startsAt), time: inputTime(i.startsAt), durationMin: i.durationMin, online: i.online, placeName: i.placeName, placeArea: i.placeArea, mapUrl: i.mapUrl, platform: i.platform, liveUrl: i.liveUrl,
+      title: i.title, hostName: i.hostName, latin: i.latin, eventLabel: i.eventLabel, date: inputDate(i.startsAt), time: inputTime(i.startsAt), durationMin: i.durationMin, online: i.online, placeName: i.placeName, placeArea: i.placeArea, mapUrl: i.mapUrl, platform: i.platform, liveUrl: i.liveUrl,
       sendBy: i.sendBy, sendChannels: i.sendChannels, message: i.message, schedDate: inputDate(i.scheduledAt), schedTime: inputTime(i.scheduledAt), reminders: i.reminders, cap: i.cap, closes: inputDate(i.closesAt),
     },
   };
@@ -255,7 +255,7 @@ export async function attendanceScreen(me: UserCtx, id: string) {
     rows: people.slice(0, 400).map((p) => ({ id: p.g.id, n: p.g.name, r: p.g.source === 'walkin' ? 'بدون دعوة' : ST_AR[p.g.status], seal: p.g.seal, t: p.a?.complete ? (p.a.method === 'manual' ? 'يدوي' : time(p.a.at)) : '', att: Boolean(p.a?.complete), walkin: p.g.source === 'walkin' })),
     certIssued: Boolean(issuedAt) && counts.certs > 0, certAuto: config.when === 0,
     groups: THANK_GROUPS.map((g, k) => ({ l: g.label, n: targets[k]!.length, note: notes.find((n) => n.group === k) ? { text: notes.find((n) => n.group === k)!.text, withCert: notes.find((n) => n.group === k)!.withCert } : null })),
-    link: linkOf(i), org: me.org.name,
+    link: linkOf(i), org: hostOf(i, me.org),
   };
 }
 export type AttendanceData = Awaited<ReturnType<typeof attendanceScreen>>;
@@ -305,5 +305,5 @@ export type ReportData = Awaited<ReturnType<typeof reportScreen>>;
 export async function journeyScreen(me: UserCtx, id: string) {
   const i = await own(me.org.id, id);
   const { config } = await certFor(i);
-  return { id, title: i.title, org: me.org.name, when: i.startsAt ? `${weekdayDate(i.startsAt)} · ${time(i.startsAt)}` : '', date: fullDate(i.startsAt), online: i.online, cert: config, look: await lookOf(i) };
+  return { id, title: i.title, org: hostOf(i, me.org), when: i.startsAt ? `${weekdayDate(i.startsAt)} · ${time(i.startsAt)}` : '', date: fullDate(i.startsAt), online: i.online, cert: config, look: await lookOf(i) };
 }

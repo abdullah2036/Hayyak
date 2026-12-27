@@ -163,7 +163,7 @@ export default function InviteDetailView({ v }) {
                   </span>
                   <span style={{ position: "relative", display: "flex", flexDirection: "column", gap: "8px" }}>
                     <h1 className="h1m" style={{ margin: "0", fontFamily: "TS, 'IBM Plex Sans Arabic', sans-serif", fontWeight: "700", fontSize: "42px", lineHeight: "1.2" }}>{v.title}</h1>
-                    <span style={{ display: "flex", gap: "18px", flexWrap: "wrap", fontSize: "15px", color: "#CFE7EE" }}><span>{v.when}</span><span>{v.place}</span></span>
+                    <span style={{ display: "flex", gap: "18px", flexWrap: "wrap", fontSize: "15px", color: "#CFE7EE" }}><span>{v.when}</span><span>{v.place}</span><span>{v.host}</span></span>
                   </span>
                 </div>
                 {v.saved ? (
@@ -176,14 +176,15 @@ export default function InviteDetailView({ v }) {
                 </div>
                 {v.editing ? (
                   <div style={{ margin: "8px", padding: "20px", borderRadius: "24px", background: "rgba(255,255,255,.75)", display: "flex", flexDirection: "column", gap: "14px", animation: "rise .4s ease-out both" }}>
-                      <b style={{ fontSize: "16px" }}>تعديل الموعد والمكان</b>
+                      <b style={{ fontSize: "16px" }}>تعديل الاسم والموعد والمكان</b>
+                      <label style={{ display: "flex", flexDirection: "column", gap: "6px", fontSize: "13px", color: "#4A5B68" }}>الدعوة باسم<input className="fld" value={v.eHost ?? ''} onChange={v.onHost} placeholder={v.hostPh} /></label>
                       <div className="g2" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px" }}>
                         <label style={{ display: "flex", flexDirection: "column", gap: "6px", fontSize: "13px", color: "#4A5B68" }}>التاريخ<input className="fld" type="date" value={v.eDate ?? ''} onChange={v.onDate} /></label>
                         <label style={{ display: "flex", flexDirection: "column", gap: "6px", fontSize: "13px", color: "#4A5B68" }}>الوقت<input className="fld" type="time" value={v.eTime ?? ''} onChange={v.onTime} /></label>
                       </div>
                       <label style={{ display: "flex", flexDirection: "column", gap: "6px", fontSize: "13px", color: "#4A5B68" }}>المكان<input className="fld" value={v.ePlace ?? ''} onChange={v.onPlace} /></label>
-                      <span style={{ fontSize: "13px", color: "#3A4B58", lineHeight: "1.7" }}>التعديل يطلع للكل على نفس الرابط، ويوصل إيميل للي عندنا إيميلهم. النص والتصميم يبقون مثل ما هم</span>
-                      <button type="button" onClick={v.saveEdit} style={{ height: "50px", border: "0", borderRadius: "999px", background: "#0E97AE", color: "#FFFFFF", fontWeight: "700", fontSize: "15px", cursor: "pointer" }}>احفظ وأرسل التحديث</button>
+                      <span style={{ fontSize: "13px", color: "#3A4B58", lineHeight: "1.7" }}>التعديل يطلع للكل على نفس الرابط. ولو تغيّر الموعد أو المكان يوصل إيميل للي عندنا إيميلهم. النص والتصميم يبقون مثل ما هم</span>
+                      <button type="button" onClick={v.saveEdit} style={{ height: "50px", border: "0", borderRadius: "999px", background: "#0E97AE", color: "#FFFFFF", fontWeight: "700", fontSize: "15px", cursor: "pointer" }}>احفظ التعديل</button>
                     </div>
                 ) : null}
               </article>

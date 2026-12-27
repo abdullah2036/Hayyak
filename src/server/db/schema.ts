@@ -330,6 +330,8 @@ export const invitations = pgTable(
     seal: text('seal').notNull().default('مدعو'),
     photoAssetId: uuid('photo_asset_id'),
     title: text('title').notNull().default(''),
+    /** Who the invitation is from, as guests read it. Empty = the account's own name. */
+    hostName: text('host_name').notNull().default(''),
     latin: text('latin').notNull().default(''),
     eventLabel: text('event_label').notNull().default(''),
     startsAt: ts('starts_at'),

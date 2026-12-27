@@ -179,7 +179,7 @@ export default function SettingsView({ v }) {
                     </span>
                   </div>
                   <div className="g2" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "14px" }}>
-                    <label style={{ display: "flex", flexDirection: "column", gap: "6px", fontSize: "13px", color: "#4A5B68" }}>الاسم الظاهر<input className="fld" value={v.ent ?? ''} onChange={v.onEnt} /></label>
+                    <label style={{ display: "flex", flexDirection: "column", gap: "6px", fontSize: "13px", color: "#4A5B68" }}>الاسم الظاهر في دعواتك<input className="fld" value={v.ent ?? ''} onChange={v.onEnt} placeholder="اسمك أو اسم مدرستك أو شركتك" /></label>
                     <label style={{ display: "flex", flexDirection: "column", gap: "6px", fontSize: "13px", color: "#4A5B68" }}>نوع الحساب<input className="fld" value={v.kind ?? ''} onChange={v.onKind} /></label>
                     <label style={{ display: "flex", flexDirection: "column", gap: "6px", fontSize: "13px", color: "#4A5B68" }}>
                       الإيميل

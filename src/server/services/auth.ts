@@ -1,5 +1,5 @@
 import 'server-only';
-import { and, desc, eq, gt, inArray, isNull, lt, ne } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, inArray, isNull, lt, ne } from 'drizzle-orm';
 import { db, creditLedger, creditLots, memberships, orgInvites, orgs, otps, rateLimits, sessions, staff, users, type DB } from '../db';
 import { decrypt, digits, encrypt, hashPassword, hmac, safeEqual, token, verifyPassword } from '../lib/crypto';
 import { AppError, audit, bad, clearLimit, hit, limit } from '../lib/core';
@@ -155,7 +155,7 @@ async function createAccount(email: string, { name, passwordHash }: { name: stri
 
 async function firstOrg(userId: string) {
   const d = await db();
-  const [r] = await d.select({ id: memberships.orgId }).from(memberships).where(eq(memberships.userId, userId)).limit(1);
+  const [r] = await d.select({ id: memberships.orgId }).from(memberships).where(eq(memberships.userId, userId)).orderBy(asc(memberships.createdAt)).limit(1);
   return r?.id ?? null;
 }
 

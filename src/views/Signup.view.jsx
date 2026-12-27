@@ -60,7 +60,7 @@ export default function SignupView({ v }) {
                     <span style={{ fontSize: "16px", lineHeight: "1.7", color: "#DCE4E8" }}>{v.formSub}</span>
                   </span>
                   {v.isNew ? (
-                    <input className="f" value={v.ent ?? ''} onChange={v.onEnt} placeholder="اسمك أو اسم مناسبتك" aria-label="الاسم" autoComplete="name" />
+                    <input className="f" value={v.ent ?? ''} onChange={v.onEnt} placeholder="اسمك أو اسم الجهة" aria-label="الاسم" autoComplete="name" />
                   ) : null}
                   <input className="f" type="email" autoComplete="email" onKeyDown={v.formKey} value={v.mail ?? ''} onChange={v.onMail} placeholder="الإيميل" aria-label="الإيميل" style={{ direction: "ltr", textAlign: "right" }} />
                   {v.showPw ? (

@@ -6,7 +6,7 @@ import { db, attendance, attendanceSessions, certConfigs, certificates, guests, 
 import { digits, safeEqual, token } from '../lib/crypto';
 import { AppError, bad, limit, notFound } from '../lib/core';
 import { send } from '../lib/mail';
-import { guestsOf, linkOf, log, own, type Guest, type Inv } from './invitations';
+import { certNames, guestsOf, hostOf, linkOf, log, own, type Guest, type Inv } from './invitations';
 
 export type Sess = typeof attendanceSessions.$inferSelect;
 
@@ -21,9 +21,9 @@ export type CertConfig = {
 export function defaultCert(inv: Inv, org: { name: string; logoAssetId: string | null }): CertConfig {
   const dur = durationText(inv.durationMin);
   return {
-    tpl: 0, color: 0, title: 0, org: org.name, orgSub: '', lang: 'ar', certLine: `يشهد ${org.name} بأنّ`,
+    ...certNames(hostOf(inv, org)), tpl: 0, color: 0, title: 0, orgSub: '', lang: 'ar',
     para: `حضر فعالية «${inv.title}»${inv.startsAt ? ` يوم ${fullDate(inv.startsAt)}م` : ''} ومدتها ${dur}، ونتقدّم إليه بخالص الشكر والتقدير، متمنّين له دوام التوفيق والنجاح`,
-    enLine: `${org.name} certifies that`, enPara: `attended “${inv.latin || inv.title}”${inv.startsAt ? ` on ${new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Riyadh', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(inv.startsAt)}` : ''}. With sincere thanks and appreciation.`,
+    enPara: `attended “${inv.latin || inv.title}”${inv.startsAt ? ` on ${new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Riyadh', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(inv.startsAt)}` : ''}. With sincere thanks and appreciation.`,
     signer: '', role: '', extra: false, extraL: 'الرقم الجامعي', when: 0, logo: org.logoAssetId ? `/api/assets/${org.logoAssetId}` : '', sigImg: '', bg: '', fields: { ev: true, dt: true, du: false }, px: 50, py: 50, al: 1, sz: 1, tc: 0,
   };
 }
@@ -69,7 +69,8 @@ async function tellCertificates(inv: Inv) {
   const d = await db();
   const [org] = await d.select().from(orgs).where(eq(orgs.id, inv.orgId));
   const rows = await d.select({ g: guests }).from(certificates).innerJoin(guests, eq(guests.id, certificates.guestId)).where(and(eq(certificates.invitationId, inv.id), eq(certificates.kind, 'attend')));
-  for (const { g } of rows) if (g.email) await send({ to: g.email, guestId: g.id, fromName: org!.name, subject: `شهادتك من «${inv.title}»`, title: `حيّاك يا ${g.name.split(' ')[0]}`, lines: ['شهادتك جاهزة، تلقاها في نفس رابط دعوتك.'], button: { label: 'افتح شهادتك', url: linkOf(inv, g) }, note: `من ${org!.name} عبر حيّــاك` });
+  const from = hostOf(inv, org!);
+  for (const { g } of rows) if (g.email) await send({ to: g.email, guestId: g.id, fromName: from, subject: `شهادتك من «${inv.title}»`, title: `حيّاك يا ${g.name.split(' ')[0]}`, lines: ['شهادتك جاهزة، تلقاها في نفس رابط دعوتك.'], button: { label: 'افتح شهادتك', url: linkOf(inv, g) }, note: `من ${from} عبر حيّــاك` });
 }
 
 export async function issueNow(orgId: string, id: string) {
@@ -256,7 +257,8 @@ export async function postThanks(orgId: string, id: string, group: number, text:
   if (withCert && group > 0) await issueCerts(inv, 'thanks', people.map((p) => p.id));
   if (!prev.length) {
     const [org] = await d.select().from(orgs).where(eq(orgs.id, orgId));
-    for (const g of people) if (g.email) await send({ to: g.email, guestId: g.id, fromName: org!.name, subject: `رسالة شكر من ${org!.name}`, title: `حيّاك يا ${g.name.split(' ')[0]}`, lines: [text], button: { label: 'افتح دعوتك', url: linkOf(inv, g) }, note: `من ${org!.name} عبر حيّــاك` });
+    const from = hostOf(inv, org!);
+    for (const g of people) if (g.email) await send({ to: g.email, guestId: g.id, fromName: from, subject: `رسالة شكر من ${from}`, title: `حيّاك يا ${g.name.split(' ')[0]}`, lines: [text], button: { label: 'افتح دعوتك', url: linkOf(inv, g) }, note: `من ${from} عبر حيّــاك` });
     await log(d, id, 'انتشرت رسالة شكر', THANK_GROUPS[group]!.label, 'info');
   }
   return people.length;

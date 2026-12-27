@@ -143,7 +143,7 @@ const reminders = z.object({ by: z.enum(['hayyak', 'self', 'none']), day: z.bool
 const draft = z.object({
   audience: z.enum(['private', 'public']).optional(), pattern: z.enum(PATTERNS).optional(), color: z.number().int().min(0).max(2).optional(), seal: z.enum(SEAL_NAMES as [string, ...string[]]).optional(),
   photoAssetId: uid.nullable().optional(), customPatternId: uid.nullable().optional(), customColorsId: uid.nullable().optional(), customSealId: uid.nullable().optional(), customLoadingId: uid.nullable().optional(),
-  title: str(60).optional(), latin: str(60).optional(), eventLabel: str(80).optional(), startsAt: when.nullable().optional(), durationMin: z.number().int().min(30).max(1440).optional(),
+  title: str(60).optional(), hostName: str(80).optional(), latin: str(60).optional(), eventLabel: str(80).optional(), startsAt: when.nullable().optional(), durationMin: z.number().int().min(30).max(1440).optional(),
   online: z.boolean().optional(), placeName: str(80).optional(), placeArea: str(80).optional(), mapUrl: httpsUrl.optional(), platform: z.enum(['Zoom', 'Google Meet', 'Microsoft Teams', 'YouTube Live']).optional(), liveUrl: httpsUrl.optional(),
   sendBy: z.enum(['self', 'hayyak']).optional(), sendChannels: z.array(z.enum(['link', 'message', 'email', 'whatsapp'])).max(4).optional(), message: str(1200).optional(), scheduledAt: when.nullable().optional(), reminders: reminders.optional(),
   cap: z.number().int().min(1).max(100000).nullable().optional(), closesAt: when.nullable().optional(),
@@ -164,7 +164,7 @@ user('POST', '/invitations/:id/publish', { role: 'manager', rate: [20, 60] }, as
   return r;
 });
 user('POST', '/invitations/:id/duplicate', { role: 'manager' }, async (c) => ({ id: (await inv.duplicate(c.me.org.id, c.me.user.id, uuid(c.params.id))).id }));
-user('POST', '/invitations/:id/event', { role: 'manager', body: z.object({ startsAt: when, placeName: str(80), placeArea: str(80).optional(), mapUrl: httpsUrl.optional(), liveUrl: httpsUrl.optional() }) }, async (c) => inv.updateEvent(c.me.org.id, uuid(c.params.id), c.body));
+user('POST', '/invitations/:id/event', { role: 'manager', body: z.object({ hostName: str(80).optional(), startsAt: when, placeName: str(80), placeArea: str(80).optional(), mapUrl: httpsUrl.optional(), liveUrl: httpsUrl.optional() }) }, async (c) => inv.updateEvent(c.me.org.id, uuid(c.params.id), c.body));
 user('POST', '/invitations/:id/reminders', { role: 'manager', body: z.object({ day: z.boolean(), hours: z.boolean() }) }, async (c) => {
   const i = await inv.own(c.me.org.id, uuid(c.params.id));
   await (await db()).update(invitations).set({ reminders: { ...i.reminders, ...c.body, by: (c.body.day || c.body.hours) && i.reminders.by === 'none' ? 'self' : i.reminders.by } }).where(eq(invitations.id, i.id));

@@ -264,6 +264,14 @@ export default function CreateView({ v }) {
                             العنوان الكبير
                             <input className="fld" value={v.title ?? ''} onChange={v.onTitle} placeholder="مثال: الحفل الختامي" />
                           </label>
+                          <label style={{ display: "flex", flexDirection: "column", gap: "6px", fontSize: "13px", fontWeight: "500" }}>
+                            {"الدعوة باسم "}
+                            <span style={{ fontSize: "11px", color: "#4A5B68", fontWeight: "400" }}>اسمك أو اسم مدرستك أو شركتك، ويطلع للمدعوين</span>
+                            <input className="fld" value={v.host ?? ''} onChange={v.onHost} placeholder={v.hostPh} />
+                          </label>
+                          {v.hostAll ? (
+                            <span style={{ marginTop: "-8px", fontSize: "12px", lineHeight: "1.7", color: "#4A5B68" }}>{"يتغيّر في هذي الدعوة بس. تبيه في كل دعواتك؟ "}<A href="/app/settings" style={{ color: "#086577", fontWeight: "700" }}>غيّره من الإعدادات</A></span>
+                          ) : null}
                           <div className="f2" style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: "12px" }}>
                             <label style={{ display: "flex", flexDirection: "column", gap: "6px", fontSize: "13px", fontWeight: "500" }}>
                               {"العنوان بالإنجليزي "}
