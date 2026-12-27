@@ -317,6 +317,8 @@ const who = (c: { me: StaffCtx; ip: string }) => ({ type: 'staff' as const, id: 
 studio('POST', '/studio/pricing', 'pricing', { body: price.pricingSchema }, async (c) => { await price.savePricing(who(c), c.body); });
 studio('POST', '/studio/discounts', 'pricing', { body: price.discountSchema }, async (c) => { await price.addDiscount(who(c), c.body); });
 studio('PATCH', '/studio/discounts/:id', 'pricing', { body: z.object({ active: z.boolean() }) }, async (c) => { await price.toggleDiscount(who(c), uuid(c.params.id), c.body.active); });
+studio('POST', '/studio/discounts/:id/archive', 'pricing', { body: z.object({ archived: z.boolean() }) }, async (c) => { await price.archiveDiscount(who(c), uuid(c.params.id), c.body.archived); });
+studio('DELETE', '/studio/discounts/:id', 'pricing', {}, async (c) => { await price.deleteDiscount(who(c), uuid(c.params.id)); });
 studio('POST', '/studio/customers/:id/discount', 'pricing', { body: z.object({ pct: z.number().int().min(0).max(100), reason: str(200, 3, 'اكتب السبب') }) }, async (c) => { await price.setOrgDiscount(who(c), uuid(c.params.id), c.body.pct, c.body.reason); });
 studio('POST', '/studio/customers/:id/test', 'team', { body: z.object({ test: z.boolean() }) }, async (c) => { await st.setTest(c.me, uuid(c.params.id), c.body.test, c.ip); });
 studio('POST', '/studio/customers/:id/wipe', 'team', { body: z.object({ name: str(120) }) }, async (c) => { await st.wipeTest(c.me, uuid(c.params.id), c.body.name, c.ip); });

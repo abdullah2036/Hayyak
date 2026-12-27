@@ -255,6 +255,7 @@ export const discounts = pgTable(
     orgId: uuid('org_id').references(() => orgs.id, { onDelete: 'cascade' }), // null = anyone
     expiresAt: ts('expires_at'),
     active: boolean('active').notNull().default(true),
+    archived: boolean('archived').notNull().default(false), // out of the list and always off; it can come back
     note: text('note').notNull().default(''),
     createdBy: text('created_by').notNull().default(''),
     createdAt: created(),

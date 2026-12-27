@@ -1,6 +1,7 @@
 import 'server-only';
 import { and, asc, eq, lt, lte, sql } from 'drizzle-orm';
 import { db, outbox, guests } from '../db';
+import { appUrl } from './core';
 
 const escapeHtml = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 /** Header values must never contain line breaks, otherwise extra headers could be injected. */
@@ -25,7 +26,7 @@ function layout(m: Mail) {
   const p = m.lines.map((l) => `<p style="margin:0 0 12px;font-size:16px;line-height:1.9;color:#2C4A5C;white-space:pre-line">${escapeHtml(l)}</p>`).join('');
   const code = m.code ? `<div dir="ltr" style="margin:18px 0;font-size:34px;font-weight:700;letter-spacing:10px;text-align:center;color:#0A2A43;background:#E6F6F9;border-radius:18px;padding:16px">${escapeHtml(m.code)}</div>` : '';
   const btn = m.button ? `<p style="margin:20px 0"><a href="${escapeHtml(m.button.url)}" style="display:inline-block;background:#0A2A43;color:#fff;text-decoration:none;font-weight:700;font-size:16px;padding:14px 30px;border-radius:999px">${escapeHtml(m.button.label)}</a></p>` : '';
-  return `<!doctype html><html lang="ar" dir="rtl"><body style="margin:0;background:#EDF1F3;font-family:'IBM Plex Sans Arabic',Tahoma,Arial,sans-serif"><div style="max-width:560px;margin:0 auto;padding:28px 16px"><div style="background:#fff;border-radius:28px;padding:30px"><div style="font-size:26px;font-weight:700;color:#0E97AE;margin-bottom:14px">حيّــاك</div><h1 style="font-size:22px;margin:0 0 14px;color:#0A2A43">${escapeHtml(m.title)}</h1>${p}${code}${btn}${m.note ? `<p style="margin:18px 0 0;font-size:13px;color:#4A5B68">${escapeHtml(m.note)}</p>` : ''}</div></div></body></html>`;
+  return `<!doctype html><html lang="ar" dir="rtl"><body style="margin:0;background:#EDF1F3;font-family:'IBM Plex Sans Arabic',Tahoma,Arial,sans-serif"><div style="max-width:560px;margin:0 auto;padding:28px 16px"><div style="background:#fff;border-radius:28px;padding:30px"><div style="margin-bottom:14px"><a href="${escapeHtml(appUrl())}" style="font-size:26px;font-weight:700;color:#0E97AE;text-decoration:none">حيّــاك</a></div><h1 style="font-size:22px;margin:0 0 14px;color:#0A2A43">${escapeHtml(m.title)}</h1>${p}${code}${btn}${m.note ? `<p style="margin:18px 0 0;font-size:13px;color:#4A5B68">${escapeHtml(m.note)}</p>` : ''}</div></div></body></html>`;
 }
 
 type Letter = { to: string; fromName: string; subject: string; text: string; html: string };

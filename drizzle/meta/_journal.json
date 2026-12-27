@@ -36,6 +36,13 @@
       "when": 1798359167785,
       "tag": "0004_host_name",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1798368040475,
+      "tag": "0005_discount_archive",
+      "breakpoints": true
     }
   ]
 }

@@ -1,5 +1,5 @@
 import 'server-only';
-import { and, desc, eq, inArray, ne, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray, ne, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { CHANNELS, CHANNEL_NAMES, DEFAULT_FREE, DEFAULT_PACKS, MAX_GUESTS } from '@/lib/constants';
 import { dayMonth } from '@/lib/dates';
@@ -97,7 +97,8 @@ export async function quote(tx: DB, orgId: string, o: OrderInput, lock = false) 
     const code = o.code.trim().toUpperCase();
     const q = tx.select().from(discounts).where(eq(discounts.code, code));
     const [c] = lock ? await q.for('update') : await q;
-    const [mine] = c ? await tx.select({ n: sql<number>`count(*)::int` }).from(orders).where(and(eq(orders.orgId, orgId), eq(orders.discountCode, code), ne(orders.status, 'cancelled'))) : [{ n: 0 }];
+    // Only orders since this code was made: a deleted code's name can be used again for a new offer.
+    const [mine] = c ? await tx.select({ n: sql<number>`count(*)::int` }).from(orders).where(and(eq(orders.orgId, orgId), eq(orders.discountCode, code), ne(orders.status, 'cancelled'), gte(orders.createdAt, c.createdAt))) : [{ n: 0 }];
     if (!c || !c.active || (c.orgId && c.orgId !== orgId)) codeError = 'الكود غير صحيح';
     else if (c.expiresAt && c.expiresAt < new Date()) codeError = 'انتهى وقت الكود';
     else if (c.maxUses !== null && c.uses >= c.maxUses) codeError = 'انتهت مرات استخدام الكود';
@@ -172,8 +173,8 @@ export const discountSchema = z
   })
   .refine((x) => x.kind === 'amount' || x.value <= 100, 'النسبة ما تزيد عن 100');
 export async function discountList() {
-  const rows = await (await db()).select({ c: discounts, org: orgs.name }).from(discounts).leftJoin(orgs, eq(orgs.id, discounts.orgId)).orderBy(desc(discounts.active), desc(discounts.createdAt)).limit(100);
-  return rows.map((x) => ({ id: x.c.id, code: x.c.code, off: x.c.kind === 'percent' ? (x.c.value === 100 ? 'مجاني بالكامل' : `${x.c.value}%`) : sar(x.c.value), uses: x.c.uses, max: x.c.maxUses, perOrg: x.c.perOrg, org: x.org || '', until: x.c.expiresAt ? dayMonth(x.c.expiresAt) : '', ended: Boolean(x.c.expiresAt && x.c.expiresAt < new Date()), active: x.c.active, note: x.c.note }));
+  const rows = await (await db()).select({ c: discounts, org: orgs.name }).from(discounts).leftJoin(orgs, eq(orgs.id, discounts.orgId)).orderBy(asc(discounts.archived), desc(discounts.active), desc(discounts.createdAt)).limit(200);
+  return rows.map((x) => ({ id: x.c.id, code: x.c.code, off: x.c.kind === 'percent' ? (x.c.value === 100 ? 'مجاني بالكامل' : `${x.c.value}%`) : sar(x.c.value), uses: x.c.uses, max: x.c.maxUses, perOrg: x.c.perOrg, org: x.org || '', until: x.c.expiresAt ? dayMonth(x.c.expiresAt) : '', ended: Boolean(x.c.expiresAt && x.c.expiresAt < new Date()), active: x.c.active, archived: x.c.archived, note: x.c.note }));
 }
 export async function addDiscount(who: Actor, p: z.infer<typeof discountSchema>) {
   const d = await db();
@@ -182,13 +183,28 @@ export async function addDiscount(who: Actor, p: z.infer<typeof discountSchema>)
     if (!o) throw bad('اختر المستخدم');
   }
   const r = await d.insert(discounts).values({ ...p, expiresAt: p.expiresAt ? new Date(p.expiresAt) : null, createdBy: who.name || '' }).onConflictDoNothing().returning();
-  if (!r.length) throw bad('الكود موجود من قبل');
+  if (!r.length) {
+    const [old] = await d.select({ archived: discounts.archived }).from(discounts).where(eq(discounts.code, p.code));
+    throw bad(old?.archived ? 'الكود موجود في الأرشيف، رجّعه أو احذفه' : 'الكود موجود من قبل');
+  }
   await audit(who, 'أضاف كود خصم', { detail: `${p.code} · ${p.kind === 'percent' ? p.value + '%' : sar(p.value)}`, orgId: p.orgId });
 }
 export async function toggleDiscount(who: Actor, id: string, active: boolean) {
-  const r = await (await db()).update(discounts).set({ active }).where(eq(discounts.id, id)).returning();
+  const r = await (await db()).update(discounts).set({ active }).where(and(eq(discounts.id, id), eq(discounts.archived, false))).returning();
   if (!r.length) throw notFound();
   await audit(who, active ? 'شغّل كود خصم' : 'وقّف كود خصم', { detail: r[0]!.code });
+}
+/** An archived code stops working at once. It comes back switched off, so nothing starts again by accident. */
+export async function archiveDiscount(who: Actor, id: string, archived: boolean) {
+  const r = await (await db()).update(discounts).set({ archived, active: false }).where(and(eq(discounts.id, id), eq(discounts.archived, !archived))).returning();
+  if (!r.length) throw notFound();
+  await audit(who, archived ? 'أرشف كود خصم' : 'رجّع كود خصم من الأرشيف', { detail: r[0]!.code });
+}
+/** Gone for good. Orders keep their own copy of the code and the price they were given. */
+export async function deleteDiscount(who: Actor, id: string) {
+  const r = await (await db()).delete(discounts).where(eq(discounts.id, id)).returning();
+  if (!r.length) throw notFound();
+  await audit(who, 'حذف كود خصم', { detail: `${r[0]!.code} · استُخدم ${r[0]!.uses}` });
 }
 /** A standing price for one workspace: a partner, a student club, or 100 for free. */
 export async function setOrgDiscount(who: Actor, orgId: string, pct: number, reason: string) {

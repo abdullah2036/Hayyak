@@ -9,6 +9,7 @@ const card = { borderRadius: 30, padding: 24, display: 'flex', flexDirection: 'c
 const row = { display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap', padding: '12px 14px', borderRadius: 20, background: 'rgba(255,255,255,.07)' };
 const main = { height: 46, padding: '0 24px', border: 0, borderRadius: 999, background: '#86DCEA', color: '#04121F', fontFamily: 'inherit', fontWeight: 700, fontSize: 14, cursor: 'pointer' };
 const line = { height: 40, padding: '0 16px', borderRadius: 999, border: '1px solid rgba(134,220,234,.4)', background: 'transparent', color: '#86DCEA', fontFamily: 'inherit', fontSize: 13, fontWeight: 700, cursor: 'pointer' };
+const warn = { ...line, border: '1px solid rgba(255,194,194,.45)', color: '#FFC2C2' };
 const chip = (on) => ({ height: 40, padding: '0 18px', borderRadius: 999, fontSize: 14, cursor: 'pointer', fontFamily: 'inherit', ...(on ? { border: 0, background: '#86DCEA', color: '#04121F', fontWeight: 700 } : { border: '1px solid rgba(255,255,255,.18)', background: 'transparent', color: C.ink }) });
 const label = { display: 'flex', flexDirection: 'column', gap: 6, fontSize: 13, color: C.soft };
 const num = (v) => Number(String(v).replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/\D/g, '').slice(0, 6) || 0);
@@ -140,12 +141,31 @@ export function StudioAnalytics() {
 
 const CH = [['self', 'بنفسه'], ['email', 'إيميل'], ['whatsapp', 'واتساب']];
 
+/** One code and what can be done with it. */
+function Code({ c, tools }) {
+  return (
+    <div style={row}>
+      <span style={{ flex: '1 1 260px', display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap', opacity: c.active && !c.ended ? 1 : 0.65 }}>
+        <b style={{ direction: 'ltr', fontSize: 16, minWidth: 110, textAlign: 'right' }}>{c.code}</b>
+        <span style={{ fontSize: 14, color: C.ink }}>{c.off}</span>
+        <span style={{ flex: '1 1 220px', fontSize: 13, color: C.mute }}>{[`استُخدم ${c.uses}${c.max ? ` من ${c.max}` : ''}`, `${c.perOrg} لكل حساب`, c.org && `لـ ${c.org}`, c.until && (c.ended ? 'انتهى' : `لين ${c.until}`), c.note].filter(Boolean).join(' · ')}</span>
+      </span>
+      <span style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>{tools}</span>
+    </div>
+  );
+}
+
 export function StudioPricing({ pricing, discounts, customers, run }) {
   const [p, setP] = useState(pricing);
   const [dirty, setDirty] = useState(false);
   const blank = { code: '', kind: 'percent', value: 10, maxUses: '', perOrg: 1, orgId: '', until: '', note: '' };
   const [n, setN] = useState(blank);
   const [open, setOpen] = useState(false);
+  const [old, setOld] = useState(false);
+  const live = discounts.filter((c) => !c.archived);
+  const filed = discounts.filter((c) => c.archived);
+  const file = (c, archived) => run(() => api.post(`/studio/discounts/${c.id}/archive`, { archived }), archived ? `${c.code} في الأرشيف، ووقف عن العمل ✓` : `رجع ${c.code}، وهو متوقف لين تشغّله ✓`);
+  const drop = (c) => { if (window.confirm(`تحذف الكود ${c.code} نهائيًا؟ ما تقدر ترجّعه.${c.uses ? ` عدد مرات استخدامه ${c.uses}. الطلبات القديمة ما يتغيّر سعرها، لكن الكود يختفي من التحليلات.` : ''}`)) run(() => api.del(`/studio/discounts/${c.id}`), `انحذف ${c.code} ✓`); };
   const edit = (o) => { setP({ ...p, ...o }); setDirty(true); };
   const pack = (i, o) => edit({ packs: p.packs.map((x, k) => (k === i ? { ...x, ...o } : x)) });
   const save = () => run(() => api.post('/studio/pricing', p), 'تم حفظ الأسعار، وتطلع للكل الحين ✓').then((r) => r && setDirty(false));
@@ -174,15 +194,14 @@ export function StudioPricing({ pricing, discounts, customers, run }) {
             <button type="button" style={main} onClick={add}>أضف الكود</button>
           </div>
         ) : null}
-        {discounts.map((c) => (
-          <div key={c.id} style={{ ...row, opacity: c.active && !c.ended ? 1 : 0.6 }}>
-            <b style={{ direction: 'ltr', fontSize: 16, minWidth: 110, textAlign: 'right' }}>{c.code}</b>
-            <span style={{ fontSize: 14, color: C.ink }}>{c.off}</span>
-            <span style={{ flex: '1 1 220px', fontSize: 13, color: C.mute }}>{[`استُخدم ${c.uses}${c.max ? ` من ${c.max}` : ''}`, `${c.perOrg} لكل حساب`, c.org && `لـ ${c.org}`, c.until && (c.ended ? 'انتهى' : `لين ${c.until}`), c.note].filter(Boolean).join(' · ')}</span>
-            <Toggle on={c.active} set={(v) => run(() => api.patch(`/studio/discounts/${c.id}`, { active: v }), 'تم ✓')} text={c.active ? 'شغّال' : 'متوقف'} />
-          </div>
+        {live.map((c) => (
+          <Code key={c.id} c={c} tools={<><Toggle on={c.active} set={(v) => run(() => api.patch(`/studio/discounts/${c.id}`, { active: v }), 'تم ✓')} text={c.active ? 'شغّال' : 'متوقف'} /><button type="button" style={line} onClick={() => file(c, true)} aria-label={`أرشفة ${c.code}`}>أرشفة</button><button type="button" style={warn} onClick={() => drop(c)} aria-label={`حذف ${c.code}`}>حذف</button></>} />
         ))}
-        {!discounts.length ? <span style={{ fontSize: 14, color: C.mute }}>ما فيه أكواد للحين</span> : null}
+        {!live.length ? <span style={{ fontSize: 14, color: C.mute }}>ما فيه أكواد للحين</span> : null}
+        {filed.length ? <button type="button" style={{ ...line, alignSelf: 'flex-start' }} aria-expanded={old} onClick={() => setOld(!old)}>{old ? 'إخفاء الأرشيف' : `الأرشيف (${filed.length})`}</button> : null}
+        {old ? filed.map((c) => (
+          <Code key={c.id} c={c} tools={<><button type="button" style={line} onClick={() => file(c, false)} aria-label={`رجّع ${c.code}`}>رجّعه</button><button type="button" style={warn} onClick={() => drop(c)} aria-label={`حذف ${c.code}`}>حذف</button></>} />
+        )) : null}
       </section>
 
       <section className="in" style={{ ...card, ...(p.beta.on ? { border: '1px solid rgba(134,220,234,.5)', background: 'rgba(134,220,234,.1)' } : {}) }}>

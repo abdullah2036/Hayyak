@@ -35,7 +35,7 @@ px() {
     pattern: L.engine ? 'محرك' : (L.pattern || P.pattern || 'لمّة نجوم'), color: L.customColors ? 'مخصص' : (P.look && L.color !== undefined ? 'لون ' + (L.color + 1) : (P.color || 'لون 1')), customColors: L.customColors, engine: L.engine,
     seal: P.sealName || L.seal || P.seal || 'VIP', customSeal: L.customSeal, customLoading: L.customLoading, title: L.title || P.title || (P.look ? ' ' : 'ليلة التكريم'), latin: P.look ? (L.latin || '') : (P.latin || ''), eventLabel: P.look ? (L.eventLabel || '') : (P.eventLabel || ''),
     bgImage: L.photo || P.bgImage || '', audience: P.audience || 'شخصية', place: P.place || (I.online ? 'عن بعد' : 'حضوري'), platform: I.platform || P.platform || 'Zoom', placeName: I.placeName || '', placeArea: I.placeArea || '', mapUrl: I.mapUrl || '', liveUrl: I.liveUrl || '', startsAt: I.startsAt || null, durationMin: I.durationMin || 120,
-    linkStatus: P.linkStatus || (I.liveUrl ? 'الرابط جاهز' : 'يوصل لاحقًا'), thumb: P.thumb === 'نعم', preview: P.preview === 'نعم', entity: I.entity || P.entity || 'اسم المنظّم', logo: I.logo || '', name: P.name || 'سارة أحمد', org: P.org !== undefined ? P.org : 'صفة المدعو', url: I.url || '', ended: Boolean(I.ended), uid: I.slug || 'demo'
+    linkStatus: P.linkStatus || (I.liveUrl ? 'الرابط جاهز' : 'يوصل لاحقًا'), thumb: P.thumb === 'نعم', preview: P.preview === 'نعم', home: P.home || '', entity: I.entity || P.entity || 'اسم المنظّم', logo: I.logo || '', name: P.name || 'سارة أحمد', org: P.org !== undefined ? P.org : 'صفة المدعو', url: I.url || '', ended: Boolean(I.ended), uid: I.slug || 'demo'
   };
 }
 general() { return this.px().audience === 'عامة'; }
@@ -340,7 +340,7 @@ return {
   replayAll: function () { self.setState({ phase: 'load', nudge: false, touched: false, settled: false, run: s.run + 1 }); self.arm(); },
   rsvpOpen: !s.rsvp && !P.ended, answered: !!s.rsvp, yes: function () { if (H.onRsvp) H.onRsvp('yes'); self.setState({ rsvp: 'yes', nudge: false }); }, no: function () { if (H.onRsvp) H.onRsvp('no'); self.setState({ rsvp: 'no', nudge: false }); },
   answerTitle: s.rsvp === 'yes' ? 'تم تأكيد حضورك' : 'شكرًا لإبلاغنا', going: s.rsvp === 'yes', addCal: function () { self.setState({ sheet: 'cal', cal: true }); }, calLabel: s.cal ? 'في تقويمك' : 'أضف للتقويم', gcal: gcal, ics: ics, sheetCal: s.sheet === 'cal', sheetTitle: s.sheet === 'cal' ? 'أضف الموعد لتقويمك' : (s.saveErr || 'خلّ الدعوة معك'),
-  branded: true, thumb: P.thumb
+  branded: true, home: P.home, thumb: P.thumb
 };
 }
 }

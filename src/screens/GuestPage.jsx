@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Invite from './Invite';
 import CertSheet from './CertSheet';
+import Mark from '@/ui/Mark';
 import { api, starField, waxPath } from '@/ui/kit';
 import { saveCertPdf, saveCertStory } from '@/ui/capture';
 import { durationText, fullDate, longDate, time, weekdayDate } from '@/lib/dates';
@@ -99,7 +100,7 @@ export function PublicInvite({ inv, state, me }) {
     <div className="gp" dir="rtl">
       <style dangerouslySetInnerHTML={{ __html: CSS }} />
       <Fit bg={BG}>
-        <Invite look={inv.look} info={infoOf(inv)} audience="عامة" onRegister={register} gname={me?.name || ''} gmail={me?.email || ''} />
+        <Invite home="/" look={inv.look} info={infoOf(inv)} audience="عامة" onRegister={register} gname={me?.name || ''} gmail={me?.email || ''} />
       </Fit>
     </div>
   );
@@ -134,6 +135,11 @@ function Again({ slug, go, email }) {
   );
 }
 
+/** Who made this page. Opens in a new tab, so the guest keeps the invitation. */
+function By() {
+  return <a href="/" target="_blank" rel="noopener" style={{ alignSelf: 'center', display: 'inline-flex', alignItems: 'center', gap: 8, minHeight: 44, padding: '0 16px', marginBottom: 12, fontSize: 13, color: '#4A5B68', textDecoration: 'none' }}><Mark size={24} />بواسطة حيّــاك</a>;
+}
+
 function Shell({ title, sub, seal = 'مدعو', children }) {
   return (
     <div className="gp" dir="rtl">
@@ -161,7 +167,7 @@ function Shell({ title, sub, seal = 'مدعو', children }) {
           <span style={{ position: 'relative', fontSize: 13, color: '#CFE7EE' }}>{sub}</span>
         </div>
         <div className="gp-body">{children}</div>
-        <span style={{ textAlign: 'center', fontSize: 12, color: '#4A5B68', padding: '6px 0 20px' }}>بواسطة حيّــاك</span>
+        <By />
       </div>
     </div>
   );
@@ -201,7 +207,7 @@ export default function GuestPage({ view }) {
         <style dangerouslySetInnerHTML={{ __html: CSS }} />
         {chip ? <button type="button" className="gp-chip" onClick={() => setShow('stage')}>{chip}</button> : null}
         <Fit bg={BG}>
-          <Invite look={inv.look} info={infoOf(inv)} sealName={guest.seal} name={guest.name} org={guest.title} rsvp={rsvp} onRsvp={answer} onSaved={(k) => k === 'video' && api.post(`/g/${tok}/saved`).catch(() => {})} />
+          <Invite home="/" look={inv.look} info={infoOf(inv)} sealName={guest.seal} name={guest.name} org={guest.title} rsvp={rsvp} onRsvp={answer} onSaved={(k) => k === 'video' && api.post(`/g/${tok}/saved`).catch(() => {})} />
         </Fit>
         {notMe}
         {sheet ? <NameSheet view={view} close={() => { setSheet(false); router.refresh(); }} /> : null}
@@ -402,6 +408,7 @@ export function CertPage({ cert }) {
       <div style={{ maxWidth: 900, margin: '0 auto', padding: '28px 16px 40px', display: 'flex', flexDirection: 'column', gap: 14 }}>
         <b style={{ fontFamily: 'TD, TDx, serif', fontSize: 30, textAlign: 'center' }}>{cert.event.title}</b>
         <CertBlock c={cert} />
+        <By />
       </div>
     </div>
   );

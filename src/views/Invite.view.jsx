@@ -66,6 +66,9 @@ h1,h2,h3,h4,p,li,label{text-wrap:balance}span,b,a,button{text-wrap:pretty}`;
 export default function InviteView({ v }) {
   const Btn = v.thumb ? Still : 'button';
   const Lnk = v.thumb ? Still : A;
+  // Guests can tap our name to see who made the invitation. In previews it stays a drawing.
+  const Site = v.home ? 'a' : 'span';
+  const site = v.home ? { href: v.home, target: '_blank', rel: 'noopener' } : {};
   return (
     <>
       <style dangerouslySetInnerHTML={{ __html: CSS }} />
@@ -204,10 +207,10 @@ export default function InviteView({ v }) {
         {" "}
         <div data-front="1" style={{ position: "relative", height: "100%", boxSizing: "border-box", padding: "18px 20px 22px", display: "flex", flexDirection: "column", gap: "14px" }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-            <span style={{ display: "inline-flex", alignItems: "center", gap: "8px", padding: "5px 14px 5px 6px", borderRadius: "999px", background: "var(--gl)", border: "1px solid var(--ln)", WebkitBackdropFilter: "blur(12px)", backdropFilter: "blur(12px)" }}>
+            <Site {...site} aria-label={v.home ? 'موقع حيّاك' : undefined} style={{ display: "inline-flex", alignItems: "center", gap: "8px", padding: "5px 14px 5px 6px", borderRadius: "999px", background: "var(--gl)", border: "1px solid var(--ln)", color: "inherit", textDecoration: "none", WebkitBackdropFilter: "blur(12px)", backdropFilter: "blur(12px)" }}>
               <Mark size={30} />
               <span style={{ fontFamily: "TD, TDx, serif", fontSize: "16px" }}>حيّــاك</span>
-            </span>
+            </Site>
             <span style={{ display: "flex", gap: "8px" }}>
               <Btn type="button" data-nocap="1" onClick={v.openSave} aria-label="حفظ الدعوة" style={{ height: "42px", padding: "0 14px", borderRadius: "999px", border: "1px solid var(--ln)", background: "var(--gl)", color: "var(--tx)", display: "flex", alignItems: "center", gap: "6px", fontSize: "13px", cursor: "pointer", WebkitBackdropFilter: "blur(12px)", backdropFilter: "blur(12px)" }}>
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14" /></svg>
@@ -479,7 +482,7 @@ export default function InviteView({ v }) {
                 ) : null}
                 {" "}
                 {v.branded ? (
-                  <span style={{ display: "block", textAlign: "center", fontSize: "11px", opacity: ".6", marginTop: "8px" }}>بواسطة حيّــاك</span>
+                  <span style={{ display: "block", textAlign: "center", fontSize: "11px", opacity: ".6", marginTop: "8px" }}><Site {...site} style={{ padding: "8px 12px", color: "inherit", textDecoration: "none" }}>بواسطة حيّــاك</Site></span>
                 ) : null}
                 {" "}
               </div></>
