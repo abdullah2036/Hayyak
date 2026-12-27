@@ -19,9 +19,17 @@ export default class Signup extends Screen {
   /** Back from the Mail app and the phone reloaded the page: the code step again, not an empty form that would send another code. */
   componentDidMount() {
     const o = loadStep(KEY);
-    if (!o) return;
+    if (!o) return this.keepTyped();
     this.setState({ step: 'otp', mode: o.mode, mail: o.mail, ent: o.ent, tip: !o.quiet });
     this.countdown(Math.max(0, 45 - Math.floor((Date.now() - o.t) / 1000)));
+    return undefined;
+  }
+
+  /** The form shows before its code has loaded. What people typed, or a password manager filled in, meanwhile would be wiped by the first change. */
+  keepTyped() {
+    const at = (sel) => document.querySelector(sel)?.value || '';
+    const got = { ent: at('input[autocomplete="name"]').slice(0, 80), mail: at('input[type="email"]'), pw: at('input[autocomplete$="-password"]') };
+    if (got.ent || got.mail || got.pw) this.setState(got);
   }
 
   componentWillUnmount() { clearInterval(this.iv); }
