@@ -164,7 +164,7 @@ export function StudioPricing({ pricing, discounts, customers, run }) {
   const [old, setOld] = useState(false);
   const live = discounts.filter((c) => !c.archived);
   const filed = discounts.filter((c) => c.archived);
-  const file = (c, archived) => run(() => api.post(`/studio/discounts/${c.id}/archive`, { archived }), archived ? `${c.code} في الأرشيف، ووقف عن العمل ✓` : `رجع ${c.code}، وهو متوقف لين تشغّله ✓`);
+  const file = (c, archived) => run(() => api.post(`/studio/discounts/${c.id}/archive`, { archived }), archived ? `${c.code} في الأرشيف، وتوقّف عن العمل ✓` : `رجع ${c.code}، وهو متوقف لين تشغّله ✓`);
   const drop = (c) => { if (window.confirm(`تحذف الكود ${c.code} نهائيًا؟ ما تقدر ترجّعه.${c.uses ? ` عدد مرات استخدامه ${c.uses}. الطلبات القديمة ما يتغيّر سعرها، لكن الكود يختفي من التحليلات.` : ''}`)) run(() => api.del(`/studio/discounts/${c.id}`), `انحذف ${c.code} ✓`); };
   const edit = (o) => { setP({ ...p, ...o }); setDirty(true); };
   const pack = (i, o) => edit({ packs: p.packs.map((x, k) => (k === i ? { ...x, ...o } : x)) });
